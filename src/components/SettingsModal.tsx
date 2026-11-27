@@ -7,6 +7,7 @@ import {
   EyeOff,
   KeyRound,
   Loader2,
+  Smartphone,
   Upload,
   UserCircle2,
   Volume2,
@@ -26,6 +27,7 @@ interface SettingsModalProps {
   onSaveApiKey: (key: string) => void;
   onSaveSettings: (settings: AppSettings) => void;
   onBackupImported: () => void;
+  onOpenPwaSetup: () => void;
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -36,6 +38,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onSaveApiKey,
   onSaveSettings,
   onBackupImported,
+  onOpenPwaSetup,
 }) => {
   const [draftKey, setDraftKey] = useState(apiKey);
   const [showKey, setShowKey] = useState(false);
@@ -444,6 +447,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {backupMessage.msg}
               </p>
             )}
+          </section>
+
+          {/* Section 5: PWA & Device Permissions */}
+          <section className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenPwaSetup();
+              }}
+              className="w-full py-2.5 px-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs font-bold flex items-center justify-center gap-2 hover:bg-indigo-500/15"
+            >
+              <Smartphone className="w-4 h-4" />
+              Hướng dẫn cài PWA & Cấp quyền Micro / Thông báo
+            </button>
           </section>
         </div>
 

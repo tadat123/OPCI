@@ -12,6 +12,7 @@ import {
   Mic,
   RefreshCw,
   ShieldAlert,
+  Smartphone,
   Sparkles,
   Target,
 } from 'lucide-react';
@@ -36,7 +37,11 @@ interface RoadmapTabProps {
   todayMinutes: number;
   targetMinutes: number;
   hourlyReminderEnabled: boolean;
+  isStandalone: boolean;
+  canPromptInstall: boolean;
   onOpenStudyTimer: () => void;
+  onOpenPwaSetup: () => void;
+  onPromptInstall: () => Promise<boolean>;
   onSelectDay: (day: number) => void;
   onToggleCompleteDay: (day: number) => void;
   onGenerateDay: (dayItem: DayScheduleItem, forceRegenerate?: boolean) => Promise<void>;
@@ -56,7 +61,11 @@ export const RoadmapTab: React.FC<RoadmapTabProps> = ({
   todayMinutes,
   targetMinutes,
   hourlyReminderEnabled,
+  isStandalone,
+  canPromptInstall,
   onOpenStudyTimer,
+  onOpenPwaSetup,
+  onPromptInstall,
   onSelectDay,
   onToggleCompleteDay,
   onGenerateDay,
@@ -169,6 +178,40 @@ export const RoadmapTab: React.FC<RoadmapTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* PWA Install & Device Permissions Banner (when running in browser tab) */}
+      {!isStandalone && (
+        <div className="rounded-2xl border border-indigo-500/25 bg-indigo-500/8 p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <Smartphone className="w-4.5 h-4.5" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                Cài App (PWA) & Cấp quyền Micro / Thông báo
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                Mở toàn màn hình trên điện thoại & nhận nhắc học
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (canPromptInstall) {
+                void onPromptInstall().then((ok) => {
+                  if (!ok) onOpenPwaSetup();
+                });
+              } else {
+                onOpenPwaSetup();
+              }
+            }}
+            className="shrink-0 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+          >
+            {canPromptInstall ? 'Cài App' : 'Hướng dẫn'}
+          </button>
+        </div>
+      )}
 
       {/* Active Day Workspace Card */}
       <div className="rounded-2xl border border-indigo-500/30 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">

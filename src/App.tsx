@@ -14,6 +14,7 @@ import {
   loadActiveDay,
   loadApiKey,
   loadCompletedDays,
+  loadHasOnboarded,
   loadLessons,
   loadMasteredCardIds,
   loadMockSessions,
@@ -24,6 +25,7 @@ import {
   saveActiveDay,
   saveApiKey,
   saveCompletedDays,
+  saveHasOnboarded,
   saveLessons,
   saveMasteredCardIds,
   saveMockSessions,
@@ -35,10 +37,12 @@ import {
 import { generateDailyLesson } from './services/gemini';
 import { getTodayDayNumber } from './utils/format';
 import { useStudyTimer } from './hooks/useStudyTimer';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import { TopBar } from './components/TopBar';
 import { BottomNav } from './components/BottomNav';
 import { SettingsModal } from './components/SettingsModal';
 import { StudyTimerModal } from './components/StudyTimerModal';
+import { OnboardingPwaModal } from './components/OnboardingPwaModal';
 import { UniversalStoriesDrawer } from './components/UniversalStoriesDrawer';
 import { RoadmapTab } from './components/RoadmapTab';
 import { FlashcardsTab } from './components/FlashcardsTab';
@@ -69,11 +73,13 @@ export function App() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [studyModalOpen, setStudyModalOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => !loadHasOnboarded());
   const [storiesOpen, setStoriesOpen] = useState(false);
   const [isGeneratingDay, setIsGeneratingDay] = useState<number | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
 
   const studyTimer = useStudyTimer(isGeneratingDay !== null);
+  const pwaInstall = usePwaInstall();
 
   const [activeMockSessionId, setActiveMockSessionId] = useState<string | null>(null);
   const [pendingMockDayItem, setPendingMockDayItem] = useState<DayScheduleItem | null>(null);
@@ -295,7 +301,11 @@ export function App() {
               todayMinutes={studyTimer.todayMinutes}
               targetMinutes={studyTimer.targetMinutes}
               hourlyReminderEnabled={studyTimer.trackerSettings.hourlyReminderEnabled}
+              isStandalone={pwaInstall.isStandalone}
+              canPromptInstall={pwaInstall.canPromptInstall}
               onOpenStudyTimer={() => setStudyModalOpen(true)}
+              onOpenPwaSetup={() => setOnboardingOpen(true)}
+              onPromptInstall={pwaInstall.promptInstall}
               onSelectDay={handleSelectDay}
               onToggleCompleteDay={handleToggleCompleteDay}
               onGenerateDay={handleGenerateDay}
@@ -385,6 +395,26 @@ export function App() {
             saveSettings(s);
           }}
           onBackupImported={handleReloadFromBackup}
+          onOpenPwaSetup={() => setOnboardingOpen(true)}
+        />
+
+        <OnboardingPwaModal
+          isOpen={onboardingOpen}
+          platform={pwaInstall.platform}
+          isStandalone={pwaInstall.isStandalone}
+          canPromptInstall={pwaInstall.canPromptInstall}
+          apiKey={apiKey}
+          ttsRate={settings.ttsRate}
+          ttsVoiceURI={settings.ttsVoiceURI}
+          onPromptInstall={pwaInstall.promptInstall}
+          onSaveApiKey={(key) => {
+            setApiKey(key);
+            saveApiKey(key);
+          }}
+          onComplete={() => {
+            saveHasOnboarded(true);
+            setOnboardingOpen(false);
+          }}
         />
 
         <StudyTimerModal

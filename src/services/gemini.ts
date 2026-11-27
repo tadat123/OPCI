@@ -18,6 +18,13 @@ function resolveModel(explicitModel?: string): string {
   return clean || DEFAULT_GEMINI_MODEL;
 }
 
+function createGeminiClient(apiKey: string): GoogleGenAI {
+  return new GoogleGenAI({
+    apiKey,
+    apiVersion: 'v1beta',
+  });
+}
+
 function ensureOnlineAndKey(apiKey: string): string {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     throw new Error('Thiết bị đang ngoại tuyến (Offline). Vui lòng kết nối mạng để dùng Gemini AI.');
@@ -215,7 +222,7 @@ const MOCK_QUESTIONS_SCHEMA: Schema = {
 export async function testGeminiConnection(apiKey: string, modelName?: string): Promise<boolean> {
   const cleanKey = ensureOnlineAndKey(apiKey);
   try {
-    const ai = new GoogleGenAI({ apiKey: cleanKey });
+    const ai = createGeminiClient(cleanKey);
     const response = await ai.models.generateContent({
       model: resolveModel(modelName),
       contents: 'Reply with OK.',
@@ -236,7 +243,7 @@ export async function generateDailyLesson(
 ): Promise<DailyLesson> {
   const cleanKey = ensureOnlineAndKey(apiKey);
   try {
-    const ai = new GoogleGenAI({ apiKey: cleanKey });
+    const ai = createGeminiClient(cleanKey);
     const systemInstruction = `You are an OPIc AL curriculum designer for Vietnamese learners.
 Generate study material for Day ${dayItem.day}: "${dayItem.title}".
 ${formatPersonaContext(persona)}
@@ -294,7 +301,7 @@ export async function generateExtraExample(
 ): Promise<string> {
   const cleanKey = ensureOnlineAndKey(apiKey);
   try {
-    const ai = new GoogleGenAI({ apiKey: cleanKey });
+    const ai = createGeminiClient(cleanKey);
     const existing = [card.example, ...(card.extraExamples || [])].join(' | ');
     const response = await ai.models.generateContent({
       model: resolveModel(),
@@ -338,7 +345,7 @@ export async function evaluateSpeakingAudio(
   const cleanKey = ensureOnlineAndKey(apiKey);
   try {
     const { base64, cleanMimeType } = await blobToBase64(params.audioBlob, params.mimeType);
-    const ai = new GoogleGenAI({ apiKey: cleanKey });
+    const ai = createGeminiClient(cleanKey);
 
     const systemInstruction = `You are a strict, brutally honest ACTFL OPIc Examiner grading a Vietnamese candidate aiming for Advanced Low (AL).
 DO NOT flatter or sugarcoat. Listen carefully to the attached audio recording.
@@ -407,7 +414,7 @@ export async function generateMockTestQuestions(
 ): Promise<PracticeQuestion[]> {
   const cleanKey = ensureOnlineAndKey(apiKey);
   try {
-    const ai = new GoogleGenAI({ apiKey: cleanKey });
+    const ai = createGeminiClient(cleanKey);
     const structurePrompt =
       mode === 'full'
         ? `Generate an authentic 15-question OPIc Advanced Low Mock Test following this exact order:

@@ -22,6 +22,7 @@ const KEYS = {
   STUDY_SECONDS: 'opic_al_v1_study_seconds',
   STUDY_TRACKER_SETTINGS: 'opic_al_v1_study_tracker_settings',
   FIRED_REMINDERS: 'opic_al_v1_fired_reminders',
+  ONBOARDED: 'opic_al_v1_onboarded',
 } as const;
 
 export const DEFAULT_STUDY_TRACKER_SETTINGS: StudyTrackerSettings = {
@@ -197,6 +198,22 @@ export function loadFiredReminders(): string[] {
 
 export function saveFiredReminders(keys: string[]): void {
   writeJson(KEYS.FIRED_REMINDERS, keys.slice(-200));
+}
+
+export function loadHasOnboarded(): boolean {
+  try {
+    return localStorage.getItem(KEYS.ONBOARDED) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveHasOnboarded(done: boolean): void {
+  try {
+    localStorage.setItem(KEYS.ONBOARDED, done ? 'true' : 'false');
+  } catch {
+    // ignore storage errors
+  }
 }
 
 export interface BackupPayload {

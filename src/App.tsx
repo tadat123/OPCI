@@ -1,0 +1,411 @@
+import { useEffect, useMemo, useState } from 'react';
+import { BellRing, X } from 'lucide-react';
+import {
+  AppSettings,
+  DailyLesson,
+  DayScheduleItem,
+  MainTab,
+  MockTestSession,
+  QuestionWork,
+  UniversalStory,
+} from './types';
+import { SCHEDULE_24_DAYS } from './data/schedule';
+import {
+  loadActiveDay,
+  loadApiKey,
+  loadCompletedDays,
+  loadLessons,
+  loadMasteredCardIds,
+  loadMockSessions,
+  loadQuestionWork,
+  loadSettings,
+  loadStarredCardIds,
+  loadUniversalStories,
+  saveActiveDay,
+  saveApiKey,
+  saveCompletedDays,
+  saveLessons,
+  saveMasteredCardIds,
+  saveMockSessions,
+  saveQuestionWork,
+  saveSettings,
+  saveStarredCardIds,
+  saveUniversalStories,
+} from './services/storage';
+import { generateDailyLesson } from './services/gemini';
+import { getTodayDayNumber } from './utils/format';
+import { useStudyTimer } from './hooks/useStudyTimer';
+import { TopBar } from './components/TopBar';
+import { BottomNav } from './components/BottomNav';
+import { SettingsModal } from './components/SettingsModal';
+import { StudyTimerModal } from './components/StudyTimerModal';
+import { UniversalStoriesDrawer } from './components/UniversalStoriesDrawer';
+import { RoadmapTab } from './components/RoadmapTab';
+import { FlashcardsTab } from './components/FlashcardsTab';
+import { PracticeStudioTab } from './components/PracticeStudioTab';
+import { MockTestTab } from './components/MockTestTab';
+
+export function App() {
+  const defaultToday = useMemo(() => getTodayDayNumber(SCHEDULE_24_DAYS), []);
+
+  const [activeTab, setActiveTab] = useState<MainTab>('roadmap');
+  const [activeDay, setActiveDay] = useState<number>(() => loadActiveDay(defaultToday));
+  const [apiKey, setApiKey] = useState<string>(() => loadApiKey());
+  const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
+  const [lessons, setLessons] = useState<Record<number, DailyLesson>>(() => loadLessons());
+  const [completedDays, setCompletedDays] = useState<number[]>(() => loadCompletedDays());
+  const [masteredCardIds, setMasteredCardIds] = useState<string[]>(() => loadMasteredCardIds());
+  const [starredCardIds, setStarredCardIds] = useState<string[]>(() => loadStarredCardIds());
+  const [questionWork, setQuestionWork] = useState<Record<string, QuestionWork>>(() =>
+    loadQuestionWork()
+  );
+  const [universalStories, setUniversalStories] = useState<UniversalStory[]>(() =>
+    loadUniversalStories()
+  );
+  const [mockSessions, setMockSessions] = useState<MockTestSession[]>(() => loadMockSessions());
+
+  const [isOnline, setIsOnline] = useState<boolean>(
+    typeof navigator !== 'undefined' ? navigator.onLine : true
+  );
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [studyModalOpen, setStudyModalOpen] = useState(false);
+  const [storiesOpen, setStoriesOpen] = useState(false);
+  const [isGeneratingDay, setIsGeneratingDay] = useState<number | null>(null);
+  const [generationError, setGenerationError] = useState<string | null>(null);
+
+  const studyTimer = useStudyTimer(isGeneratingDay !== null);
+
+  const [activeMockSessionId, setActiveMockSessionId] = useState<string | null>(null);
+  const [pendingMockDayItem, setPendingMockDayItem] = useState<DayScheduleItem | null>(null);
+
+  // Online/Offline listener
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Theme resolution & <html> class sync
+  const [systemDark, setSystemDark] = useState<boolean>(() =>
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(prefers-color-scheme: dark)').matches
+      : false
+  );
+
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  const resolvedTheme: 'light' | 'dark' =
+    settings.theme === 'system' ? (systemDark ? 'dark' : 'light') : settings.theme;
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
+  }, [resolvedTheme]);
+
+  const activeDayItem = useMemo(
+    () => SCHEDULE_24_DAYS.find((d) => d.day === activeDay) || SCHEDULE_24_DAYS[0],
+    [activeDay]
+  );
+
+  const handleSelectDay = (day: number) => {
+    setActiveDay(day);
+    saveActiveDay(day);
+    setGenerationError(null);
+  };
+
+  const handleToggleCompleteDay = (day: number) => {
+    setCompletedDays((prev) => {
+      const next = prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day];
+      saveCompletedDays(next);
+      return next;
+    });
+  };
+
+  const handleCompleteDay = (day: number) => {
+    setCompletedDays((prev) => {
+      if (prev.includes(day)) return prev;
+      const next = [...prev, day];
+      saveCompletedDays(next);
+      return next;
+    });
+  };
+
+  const handleGenerateDay = async (dayItem: DayScheduleItem) => {
+    setIsGeneratingDay(dayItem.day);
+    setGenerationError(null);
+    try {
+      const generated = await generateDailyLesson(apiKey, dayItem, settings.persona);
+      setLessons((prev) => {
+        const next = { ...prev, [dayItem.day]: generated };
+        saveLessons(next);
+        return next;
+      });
+    } catch (err) {
+      setGenerationError(err instanceof Error ? err.message : 'Tạo bài học thất bại.');
+    } finally {
+      setIsGeneratingDay(null);
+    }
+  };
+
+  const handleMarkMastered = (cardId: string, mastered: boolean) => {
+    setMasteredCardIds((prev) => {
+      const next = mastered
+        ? prev.includes(cardId)
+          ? prev
+          : [...prev, cardId]
+        : prev.filter((id) => id !== cardId);
+      saveMasteredCardIds(next);
+      return next;
+    });
+  };
+
+  const handleToggleStar = (cardId: string) => {
+    setStarredCardIds((prev) => {
+      const next = prev.includes(cardId)
+        ? prev.filter((id) => id !== cardId)
+        : [...prev, cardId];
+      saveStarredCardIds(next);
+      return next;
+    });
+  };
+
+  const handleAddExtraExample = (day: number, cardId: string, example: string) => {
+    setLessons((prev) => {
+      const lesson = prev[day];
+      if (!lesson) return prev;
+      const updatedLesson: DailyLesson = {
+        ...lesson,
+        flashcards: lesson.flashcards.map((fc) =>
+          fc.id === cardId
+            ? { ...fc, extraExamples: [...(fc.extraExamples || []), example] }
+            : fc
+        ),
+      };
+      const next = { ...prev, [day]: updatedLesson };
+      saveLessons(next);
+      return next;
+    });
+  };
+
+  const handleUpdateQuestionWork = (
+    questionId: string,
+    updater: (prev: QuestionWork) => QuestionWork
+  ) => {
+    setQuestionWork((prev) => {
+      const current = prev[questionId] || { outline: '', pinnedConnectors: [] };
+      const next = { ...prev, [questionId]: updater(current) };
+      saveQuestionWork(next);
+      return next;
+    });
+  };
+
+  const handleSaveMockSession = (session: MockTestSession) => {
+    setMockSessions((prev) => {
+      const exists = prev.some((s) => s.id === session.id);
+      const next = exists
+        ? prev.map((s) => (s.id === session.id ? session : s))
+        : [session, ...prev];
+      saveMockSessions(next);
+      return next;
+    });
+  };
+
+  const handleReloadFromBackup = () => {
+    setSettings(loadSettings());
+    setLessons(loadLessons());
+    setCompletedDays(loadCompletedDays());
+    setMasteredCardIds(loadMasteredCardIds());
+    setStarredCardIds(loadStarredCardIds());
+    setQuestionWork(loadQuestionWork());
+    setUniversalStories(loadUniversalStories());
+    setMockSessions(loadMockSessions());
+    studyTimer.reloadStudyFromStorage();
+  };
+
+  const handleStartMockForDay = (dayItem: DayScheduleItem) => {
+    setPendingMockDayItem(dayItem);
+    setActiveMockSessionId(null);
+    setActiveTab('mock');
+  };
+
+  return (
+    <div className="min-h-dvh bg-slate-100 dark:bg-slate-950 flex justify-center">
+      <div className="w-full max-w-md min-h-dvh bg-slate-50 dark:bg-slate-950 sm:border-x sm:border-slate-200 dark:sm:border-slate-800 flex flex-col relative">
+        <TopBar
+          activeDayItem={activeDayItem}
+          hasApiKey={Boolean(apiKey)}
+          isOnline={isOnline}
+          resolvedTheme={resolvedTheme}
+          themeMode={settings.theme}
+          todayMinutes={studyTimer.todayMinutes}
+          targetMinutes={studyTimer.targetMinutes}
+          isTimerPaused={studyTimer.isPaused}
+          isIdlePaused={studyTimer.isIdlePaused}
+          onOpenStudyTimer={() => setStudyModalOpen(true)}
+          onToggleTheme={() => {
+            const nextTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
+            const updated = { ...settings, theme: nextTheme } as AppSettings;
+            setSettings(updated);
+            saveSettings(updated);
+          }}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onGoToRoadmap={() => setActiveTab('roadmap')}
+        />
+
+        {studyTimer.activeToast && (
+          <div className="mx-4 mt-3 rounded-2xl border border-indigo-500/30 bg-indigo-600 text-white p-3.5 shadow-lg flex items-start gap-2.5 animate-in fade-in">
+            <BellRing className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-extrabold">{studyTimer.activeToast.title}</p>
+              <p className="text-[11px] text-indigo-100 mt-0.5 leading-relaxed">
+                {studyTimer.activeToast.body}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={studyTimer.dismissToast}
+              className="p-1 rounded-lg hover:bg-white/15 shrink-0"
+              aria-label="Đóng thông báo"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
+        <main className="flex-1 px-4 pt-4 pb-24">
+          {activeTab === 'roadmap' && (
+            <RoadmapTab
+              activeDay={activeDay}
+              completedDays={completedDays}
+              lessons={lessons}
+              masteredCardIds={masteredCardIds}
+              questionWork={questionWork}
+              isGeneratingDay={isGeneratingDay}
+              generationError={generationError}
+              todayMinutes={studyTimer.todayMinutes}
+              targetMinutes={studyTimer.targetMinutes}
+              hourlyReminderEnabled={studyTimer.trackerSettings.hourlyReminderEnabled}
+              onOpenStudyTimer={() => setStudyModalOpen(true)}
+              onSelectDay={handleSelectDay}
+              onToggleCompleteDay={handleToggleCompleteDay}
+              onGenerateDay={handleGenerateDay}
+              onNavigateTab={setActiveTab}
+              onStartMockForDay={handleStartMockForDay}
+              onOpenStoriesDrawer={() => setStoriesOpen(true)}
+            />
+          )}
+
+          {activeTab === 'flashcards' && (
+            <FlashcardsTab
+              activeDayItem={activeDayItem}
+              lessons={lessons}
+              masteredCardIds={masteredCardIds}
+              starredCardIds={starredCardIds}
+              apiKey={apiKey}
+              persona={settings.persona}
+              ttsRate={settings.ttsRate}
+              ttsVoiceURI={settings.ttsVoiceURI}
+              isGeneratingDay={isGeneratingDay}
+              generationError={generationError}
+              onGenerateDay={handleGenerateDay}
+              onMarkMastered={handleMarkMastered}
+              onToggleStar={handleToggleStar}
+              onAddExtraExample={handleAddExtraExample}
+              onNavigateTab={setActiveTab}
+            />
+          )}
+
+          {activeTab === 'practice' && (
+            <PracticeStudioTab
+              activeDayItem={activeDayItem}
+              lessons={lessons}
+              questionWork={questionWork}
+              mockSessions={mockSessions}
+              apiKey={apiKey}
+              persona={settings.persona}
+              ttsRate={settings.ttsRate}
+              ttsVoiceURI={settings.ttsVoiceURI}
+              isGeneratingDay={isGeneratingDay}
+              generationError={generationError}
+              onGenerateDay={handleGenerateDay}
+              onUpdateQuestionWork={handleUpdateQuestionWork}
+            />
+          )}
+
+          {activeTab === 'mock' && (
+            <MockTestTab
+              sessions={mockSessions}
+              activeMockSessionId={activeMockSessionId}
+              pendingStartDayItem={pendingMockDayItem}
+              apiKey={apiKey}
+              persona={settings.persona}
+              ttsRate={settings.ttsRate}
+              ttsVoiceURI={settings.ttsVoiceURI}
+              onSaveSession={handleSaveMockSession}
+              onSelectSessionId={setActiveMockSessionId}
+              onClearPendingDay={() => setPendingMockDayItem(null)}
+              onCompleteDay={handleCompleteDay}
+            />
+          )}
+        </main>
+
+        <UniversalStoriesDrawer
+          stories={universalStories}
+          onUpdateStories={(updated) => {
+            setUniversalStories(updated);
+            saveUniversalStories(updated);
+          }}
+          isOpen={storiesOpen}
+          onSetOpen={setStoriesOpen}
+        />
+
+        <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+
+        <SettingsModal
+          isOpen={settingsOpen}
+          apiKey={apiKey}
+          settings={settings}
+          onClose={() => setSettingsOpen(false)}
+          onSaveApiKey={(key) => {
+            setApiKey(key);
+            saveApiKey(key);
+          }}
+          onSaveSettings={(s) => {
+            setSettings(s);
+            saveSettings(s);
+          }}
+          onBackupImported={handleReloadFromBackup}
+        />
+
+        <StudyTimerModal
+          isOpen={studyModalOpen}
+          todaySeconds={studyTimer.todaySeconds}
+          todayMinutes={studyTimer.todayMinutes}
+          targetMinutes={studyTimer.targetMinutes}
+          isPaused={studyTimer.isPaused}
+          isIdlePaused={studyTimer.isIdlePaused}
+          trackerSettings={studyTimer.trackerSettings}
+          dailyHistory={studyTimer.dailyHistory}
+          onClose={() => setStudyModalOpen(false)}
+          onTogglePause={() => studyTimer.setManualPaused(!studyTimer.isPaused)}
+          onAdjustMinutes={studyTimer.adjustMinutes}
+          onResetToday={studyTimer.resetToday}
+          onUpdateSettings={studyTimer.updateTrackerSettings}
+          onSendTestNotification={studyTimer.sendTestReminder}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default App;

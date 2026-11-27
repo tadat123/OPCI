@@ -1,0 +1,449 @@
+import { GoogleGenAI, Type, Schema } from '@google/genai';
+import {
+  DailyLesson,
+  DayScheduleItem,
+  ExaminerFeedback,
+  Flashcard,
+  PracticeQuestion,
+  UserPersona,
+} from '../types';
+import { blobToBase64 } from './audioDb';
+import { loadSettings } from './storage';
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+
+function resolveModel(explicitModel?: string): string {
+  const raw = (explicitModel ?? loadSettings().modelName ?? DEFAULT_GEMINI_MODEL).trim();
+  const clean = raw.replace(/^models\//, '');
+  return clean || DEFAULT_GEMINI_MODEL;
+}
+
+function ensureOnlineAndKey(apiKey: string): string {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new Error('Thiết bị đang ngoại tuyến (Offline). Vui lòng kết nối mạng để dùng Gemini AI.');
+  }
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) {
+    throw new Error('Chưa có Gemini API Key. Hãy nhấn biểu tượng Cài đặt (góc phải) để nhập API Key.');
+  }
+  return cleanKey;
+}
+
+function formatGeminiError(err: unknown): Error {
+  const msg = err instanceof Error ? err.message : String(err);
+  const lower = msg.toLowerCase();
+
+  if (lower.includes('api_key_invalid') || lower.includes('api key not valid') || lower.includes('401') || lower.includes('403')) {
+    return new Error('Gemini API Key không hợp lệ hoặc đã hết quyền. Vui lòng kiểm tra lại trong Cài đặt.');
+  }
+  if (lower.includes('429') || lower.includes('quota') || lower.includes('resource_exhausted')) {
+    return new Error('Gemini API đang quá tải hoặc hết quota miễn phí (429). Vui lòng đợi 30–60 giây rồi thử lại.');
+  }
+  if (lower.includes('404') || lower.includes('not_found') || lower.includes('no longer available')) {
+    return new Error(`Model Gemini không khả dụng hoặc không tìm thấy (404). Hãy đổi tên Model trong Cài đặt (gợi ý: gemini-3.8-flash). Chi tiết: ${msg}`);
+  }
+  if (lower.includes('network') || lower.includes('fetch') || lower.includes('failed to fetch')) {
+    return new Error('Không thể kết nối máy chủ Gemini. Hãy kiểm tra kết nối Wi-Fi / 4G.');
+  }
+  return new Error(`Lỗi Gemini AI: ${msg}`);
+}
+
+function formatPersonaContext(persona: UserPersona): string {
+  return [
+    `Candidate Profile (Vietnamese adult learner targeting OPIc AL):`,
+    `- Occupation: ${persona.occupation || 'Office worker / Engineer'}`,
+    `- Living situation: ${persona.livingSituation || 'City apartment/house in Vietnam'}`,
+    `- Hobbies & lifestyle: ${persona.hobbies || 'Movies, music, parks, coffee with friends, travel'}`,
+    persona.extraNotes ? `- Extra context: ${persona.extraNotes}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+const DAILY_LESSON_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    flashcards: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          id: { type: Type.STRING },
+          term: { type: Type.STRING },
+          type: { type: Type.STRING, enum: ['Core Vocab', 'Collocation', 'Phrasal Verb', 'Idiom'] },
+          ipa: { type: Type.STRING },
+          meaning_vi: { type: Type.STRING },
+          example: { type: Type.STRING },
+        },
+        required: ['id', 'term', 'type', 'ipa', 'meaning_vi', 'example'],
+      },
+    },
+    questions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          id: { type: Type.STRING },
+          category: {
+            type: Type.STRING,
+            enum: [
+              'Self Intro',
+              'Description',
+              'Past vs Present',
+              'Childhood / First Time',
+              'Memorable / Problem',
+              'Role Play Q11',
+              'Role Play Q12',
+              'Role Play Q13',
+              'Discussion Q14',
+              'Discussion Q15',
+            ],
+          },
+          topic: { type: Type.STRING },
+          prompt: { type: Type.STRING },
+        },
+        required: ['id', 'category', 'topic', 'prompt'],
+      },
+    },
+  },
+  required: ['flashcards', 'questions'],
+};
+
+const EXAMINER_FEEDBACK_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    estimated_level: {
+      type: Type.STRING,
+      enum: ['IM1', 'IM2', 'IM3', 'IH', 'AL'],
+    },
+    transcript: { type: Type.STRING },
+    task_fulfillment_vi: {
+      type: Type.OBJECT,
+      properties: {
+        passed: { type: Type.BOOLEAN },
+        critique_vi: { type: Type.STRING },
+      },
+      required: ['passed', 'critique_vi'],
+    },
+    past_tense_errors: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          wrong: { type: Type.STRING },
+          correction: { type: Type.STRING },
+          explanation_vi: { type: Type.STRING },
+        },
+        required: ['wrong', 'correction', 'explanation_vi'],
+      },
+    },
+    pronunciation_issues: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          word: { type: Type.STRING },
+          issue_vi: { type: Type.STRING },
+        },
+        required: ['word', 'issue_vi'],
+      },
+    },
+    connectors_used: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    al_upgrades: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          original: { type: Type.STRING },
+          upgraded: { type: Type.STRING },
+          reason_vi: { type: Type.STRING },
+        },
+        required: ['original', 'upgraded', 'reason_vi'],
+      },
+    },
+    overall_feedback_vi: { type: Type.STRING },
+  },
+  required: [
+    'estimated_level',
+    'transcript',
+    'task_fulfillment_vi',
+    'past_tense_errors',
+    'pronunciation_issues',
+    'connectors_used',
+    'al_upgrades',
+    'overall_feedback_vi',
+  ],
+};
+
+const MOCK_QUESTIONS_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    questions: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          id: { type: Type.STRING },
+          category: {
+            type: Type.STRING,
+            enum: [
+              'Self Intro',
+              'Description',
+              'Past vs Present',
+              'Childhood / First Time',
+              'Memorable / Problem',
+              'Role Play Q11',
+              'Role Play Q12',
+              'Role Play Q13',
+              'Discussion Q14',
+              'Discussion Q15',
+            ],
+          },
+          topic: { type: Type.STRING },
+          prompt: { type: Type.STRING },
+        },
+        required: ['id', 'category', 'topic', 'prompt'],
+      },
+    },
+  },
+  required: ['questions'],
+};
+
+export async function testGeminiConnection(apiKey: string, modelName?: string): Promise<boolean> {
+  const cleanKey = ensureOnlineAndKey(apiKey);
+  try {
+    const ai = new GoogleGenAI({ apiKey: cleanKey });
+    const response = await ai.models.generateContent({
+      model: resolveModel(modelName),
+      contents: 'Reply with OK.',
+      config: {
+        thinkingConfig: { thinkingBudget: 0 },
+      },
+    });
+    return Boolean(response.text && response.text.trim().length > 0);
+  } catch (err) {
+    throw formatGeminiError(err);
+  }
+}
+
+export async function generateDailyLesson(
+  apiKey: string,
+  dayItem: DayScheduleItem,
+  persona: UserPersona
+): Promise<DailyLesson> {
+  const cleanKey = ensureOnlineAndKey(apiKey);
+  try {
+    const ai = new GoogleGenAI({ apiKey: cleanKey });
+    const systemInstruction = `You are an OPIc AL curriculum designer for Vietnamese learners.
+Generate study material for Day ${dayItem.day}: "${dayItem.title}".
+${formatPersonaContext(persona)}
+
+Rules:
+- Generate EXACTLY 20 flashcards ordered from foundational vocabulary to AL expressions:
+  1) Items 1–9 MUST have type "Core Vocab": essential, high-frequency topic nouns, verbs, and adjectives so learners with a limited vocabulary have the core words needed to talk fluently about "${dayItem.title}".
+  2) Items 10–20 MUST be natural spoken American English AL expressions: ~5 "Collocation", ~4 "Phrasal Verb", and ~2 "Idiom" (NO stiff academic jargon).
+- Every flashcard MUST include accurate US IPA (e.g. /ˈfʊli ˈfɜːrnɪʃt/), concise Vietnamese meaning, and 1 natural spoken AL example sentence tailored to the candidate's real-life profile above.
+- Follow the exact question requirements for this day:
+  ${dayItem.promptRequirement}
+- Authentic Examiner Eva style: warm, conversational, 2-4 sentences per prompt asking for rich detail ("Tell me everything about...", "Walk me through what happened from beginning to end").
+- For Role Play Q11: prompt must require asking 3-4 questions.
+- For Role Play Q12: prompt must present an unexpected complication requiring apologizing/explaining and proposing 2-3 alternatives/solutions.
+- For Role Play Q13: prompt must ask about a real past experience dealing with a similar problem.
+- For Discussion Q14-15: prompt must address societal trends, comparisons, or systemic issues (requiring impersonal/analytical AL speech, NOT personal diaries).
+- Give every flashcard and question a unique string id (e.g. "d${dayItem.day}-fc-1", "d${dayItem.day}-q-1").`;
+
+    const response = await ai.models.generateContent({
+      model: resolveModel(),
+      contents: `Generate the complete JSON lesson for Day ${dayItem.day}: ${dayItem.title}.`,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: DAILY_LESSON_SCHEMA,
+        temperature: 0.7,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
+    });
+
+    const raw = response.text ?? '';
+    const parsed = JSON.parse(raw) as { flashcards: Flashcard[]; questions: PracticeQuestion[] };
+
+    return {
+      day: dayItem.day,
+      generatedAt: new Date().toISOString(),
+      flashcards: (parsed.flashcards || []).map((fc, idx) => ({
+        ...fc,
+        id: fc.id || `d${dayItem.day}-fc-${idx + 1}`,
+      })),
+      questions: (parsed.questions || []).map((q, idx) => ({
+        ...q,
+        id: q.id || `d${dayItem.day}-q-${idx + 1}`,
+      })),
+    };
+  } catch (err) {
+    throw formatGeminiError(err);
+  }
+}
+
+export async function generateExtraExample(
+  apiKey: string,
+  card: Flashcard,
+  persona: UserPersona
+): Promise<string> {
+  const cleanKey = ensureOnlineAndKey(apiKey);
+  try {
+    const ai = new GoogleGenAI({ apiKey: cleanKey });
+    const existing = [card.example, ...(card.extraExamples || [])].join(' | ');
+    const response = await ai.models.generateContent({
+      model: resolveModel(),
+      contents: `Give ONE fresh, natural, spoken American English OPIc AL sentence using the expression "${card.term}" (${card.type}).
+${formatPersonaContext(persona)}
+Do NOT repeat these existing sentences: ${existing}.
+Return strictly valid JSON: { "example": "string" }`,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: { example: { type: Type.STRING } },
+          required: ['example'],
+        },
+        temperature: 0.85,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
+    });
+
+    const parsed = JSON.parse(response.text ?? '{}') as { example?: string };
+    if (!parsed.example) {
+      throw new Error('Không nhận được câu ví dụ mới từ Gemini.');
+    }
+    return parsed.example.trim();
+  } catch (err) {
+    throw formatGeminiError(err);
+  }
+}
+
+export async function evaluateSpeakingAudio(
+  apiKey: string,
+  params: {
+    audioBlob: Blob;
+    mimeType: string;
+    durationSec: number;
+    question: PracticeQuestion;
+    pinnedConnectors: string[];
+    persona: UserPersona;
+  }
+): Promise<ExaminerFeedback> {
+  const cleanKey = ensureOnlineAndKey(apiKey);
+  try {
+    const { base64, cleanMimeType } = await blobToBase64(params.audioBlob, params.mimeType);
+    const ai = new GoogleGenAI({ apiKey: cleanKey });
+
+    const systemInstruction = `You are a strict, brutally honest ACTFL OPIc Examiner grading a Vietnamese candidate aiming for Advanced Low (AL).
+DO NOT flatter or sugarcoat. Listen carefully to the attached audio recording.
+${formatPersonaContext(params.persona)}
+
+ACTFL Strict AL vs IH Criteria you MUST enforce:
+1. Paragraph-length, cohesive discourse (75-105s ideal; < 45s is almost certainly IM2/IM3 unless remarkably dense; > 120s rambling lowers coherence).
+2. Task Fulfillment (task_fulfillment_vi):
+   - Role Play Q11: Did the speaker ask 3-4 clear, polite, well-formed questions?
+   - Role Play Q12: Did the speaker state the problem/apologize AND propose 2-3 concrete options/solutions?
+   - Discussion Q14-Q15: Did the speaker analyze societal trends/causes/solutions impersonally ("people", "society", "from a broader perspective")? If they stayed purely personal ("I/me/my family"), mark passed=false and cap level at IH or lower!
+   - Narrative/Past: Did they sustain chronological storytelling (Beginning -> Climax -> Resolution) without breaking tense?
+3. Past Tense Accuracy (past_tense_errors): Catch EVERY verb tense slip back into base/present form when narrating past events (a classic Vietnamese learner error that blocks AL).
+4. Pronunciation (pronunciation_issues): Specifically catch dropped final consonants (-s, -ed, -t, -k, -ch), flat monotone intonation, or wrong word stress. List actual words heard in the audio.
+5. Verbatim Transcript: Transcribe word-for-word including hesitations/fillers (uh, um, ah, like, you know, I mean).
+6. Pinned Connectors Check: Inspect which of the target pinned connectors (or equivalent natural AL connectors) were actually spoken in the audio.
+7. AL Upgrades: Pick 3 weak/flat/IH sentences from the candidate's transcript and rewrite them into natural, idiomatic, spoken native-like AL English fitting their persona.
+
+Return strictly valid JSON matching the schema, with all explanations in natural, direct Vietnamese.`;
+
+    const promptText = `Question Category: ${params.question.category}
+Topic: ${params.question.topic}
+Question Prompt: "${params.question.prompt}"
+Recording Duration: ${params.durationSec} seconds
+Target Pinned Connectors: ${params.pinnedConnectors.length > 0 ? params.pinnedConnectors.join(', ') : '(None pinned — list any AL connectors used)'}
+
+Evaluate the attached audio strictly according to OPIc AL standards.`;
+
+    const response = await ai.models.generateContent({
+      model: resolveModel(),
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: promptText },
+            {
+              inlineData: {
+                mimeType: cleanMimeType,
+                data: base64,
+              },
+            },
+          ],
+        },
+      ],
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: EXAMINER_FEEDBACK_SCHEMA,
+        temperature: 0.2,
+        thinkingConfig: { thinkingBudget: 512 },
+      },
+    });
+
+    const raw = response.text ?? '';
+    return JSON.parse(raw) as ExaminerFeedback;
+  } catch (err) {
+    throw formatGeminiError(err);
+  }
+}
+
+export async function generateMockTestQuestions(
+  apiKey: string,
+  mode: 'mini' | 'full',
+  persona: UserPersona,
+  focusTopicHint?: string
+): Promise<PracticeQuestion[]> {
+  const cleanKey = ensureOnlineAndKey(apiKey);
+  try {
+    const ai = new GoogleGenAI({ apiKey: cleanKey });
+    const structurePrompt =
+      mode === 'full'
+        ? `Generate an authentic 15-question OPIc Advanced Low Mock Test following this exact order:
+- Q1: Self Intro (Background survey warm-up)
+- Q2-Q4: Combo 1 (3 questions on a daily life/living topic: Description, Past vs Present or Routine, Memorable/Problem)
+- Q5-Q7: Combo 2 (3 questions on an entertainment/leisure/hobby topic: Description, Childhood/First Time, Unexpected Problem)
+- Q8-Q10: Combo 3 (3 questions on travel/nature/utilities/technology: Description, Past vs Present, Memorable Experience)
+- Q11-Q13: Role Play Triad (Q11 ask 3-4 questions; Q12 handle complication & propose 2-3 solutions; Q13 past real incident)
+- Q14-Q15: Discussion Pair (Q14 societal trend/comparison; Q15 abstract challenge/policy impact)`
+        : `Generate an 8-question Phase 2 Mini Mock Test (Park, Weather, Trips, Hotel, Food/Restaurants, Shopping):
+- Q1: Self Intro
+- Q2-Q4: 1 Topic Combo (3 questions: Description, Past vs Present / First Time, Memorable/Problem)
+- Q5-Q7: 1 Role Play Triad (Q11, Q12, Q13)
+- Q8: 1 Unexpected Problem / Discussion-style comparison question`;
+
+    const response = await ai.models.generateContent({
+      model: resolveModel(),
+      contents: `${structurePrompt}
+${formatPersonaContext(persona)}
+${focusTopicHint ? `Focus hint: ${focusTopicHint}` : ''}
+Write natural Examiner Eva audio-style prompts (2-4 sentences each). Give ids "mock-q-1", "mock-q-2", etc.`,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: MOCK_QUESTIONS_SCHEMA,
+        temperature: 0.75,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
+    });
+
+    const parsed = JSON.parse(response.text ?? '{}') as { questions?: PracticeQuestion[] };
+    const questions = parsed.questions || [];
+    return questions.map((q, idx) => ({
+      ...q,
+      id: q.id || `mock-q-${idx + 1}`,
+    }));
+  } catch (err) {
+    throw formatGeminiError(err);
+  }
+}

@@ -20,7 +20,13 @@ export function getLocalDateKey(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
-export function useStudyTimer(forceActive = false) {
+export function useStudyTimer({
+  isInLesson,
+  forceActive = false,
+}: {
+  isInLesson: boolean;
+  forceActive?: boolean;
+}) {
   const [dailyMap, setDailyMap] = useState<Record<string, number>>(() => loadDailyStudySeconds());
   const [trackerSettings, setTrackerSettings] = useState<StudyTrackerSettings>(() =>
     loadStudyTrackerSettings()
@@ -86,8 +92,15 @@ export function useStudyTimer(forceActive = false) {
     };
   }, []);
 
-  // Keep todaySeconds ticking 1s/tick when active
+  // Keep todaySeconds ticking 1s/tick ONLY when inside an active lesson
   useEffect(() => {
+    if (!isInLesson) {
+      setIsIdlePaused(false);
+      saveDailyStudySeconds(dailyMapRef.current);
+      return;
+    }
+
+    lastActivityRef.current = Date.now();
     let ticksSinceSave = 0;
 
     const timer = window.setInterval(() => {
@@ -129,7 +142,7 @@ export function useStudyTimer(forceActive = false) {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       saveDailyStudySeconds(dailyMapRef.current);
     };
-  }, [isManuallyPaused, forceActive]);
+  }, [isInLesson, isManuallyPaused, forceActive]);
 
   // Check hourly schedule, fixed time slots, and 20p/45p/90p milestones every 15s
   useEffect(() => {
@@ -272,6 +285,7 @@ export function useStudyTimer(forceActive = false) {
     targetMinutes: trackerSettings.targetMinutes,
     isPaused: isManuallyPaused,
     isIdlePaused,
+    isCounting: isInLesson && !isManuallyPaused && !isIdlePaused,
     setManualPaused: setIsManuallyPaused,
     adjustMinutes,
     resetToday,

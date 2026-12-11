@@ -78,11 +78,56 @@ export function App() {
   const [isGeneratingDay, setIsGeneratingDay] = useState<number | null>(null);
   const [generationError, setGenerationError] = useState<string | null>(null);
 
-  const studyTimer = useStudyTimer(isGeneratingDay !== null);
-  const pwaInstall = usePwaInstall();
-
   const [activeMockSessionId, setActiveMockSessionId] = useState<string | null>(null);
   const [pendingMockDayItem, setPendingMockDayItem] = useState<DayScheduleItem | null>(null);
+
+  const activeDayItem = useMemo(
+    () => SCHEDULE_24_DAYS.find((d) => d.day === activeDay) || SCHEDULE_24_DAYS[0],
+    [activeDay]
+  );
+
+  // Only count study time when user is actually inside an active lesson/study surface
+  const isInStudyView = useMemo(() => {
+    if (storiesOpen) return true;
+    if (activeTab === 'flashcards') {
+      const hasTodayCards = Boolean(lessons[activeDay]?.flashcards.length);
+      const hasAnyUnmastered = Object.values(lessons).some((l) =>
+        l.flashcards.some((fc) => !masteredCardIds.includes(fc.id))
+      );
+      return hasTodayCards || hasAnyUnmastered;
+    }
+    if (activeTab === 'practice') {
+      const hasTodayQuestions = Boolean(lessons[activeDay]?.questions.length);
+      const hasWeaknessItems =
+        activeDayItem.mode === 'weakness_fix' &&
+        (Object.values(questionWork).some((w) => w.attempt1?.feedback || w.attempt2?.feedback) ||
+          mockSessions.some((s) => Object.values(s.answers).some((a) => a.feedback)));
+      return hasTodayQuestions || hasWeaknessItems;
+    }
+    if (activeTab === 'mock') {
+      return activeMockSessionId !== null;
+    }
+    return false;
+  }, [
+    storiesOpen,
+    activeTab,
+    lessons,
+    activeDay,
+    masteredCardIds,
+    activeDayItem.mode,
+    questionWork,
+    mockSessions,
+    activeMockSessionId,
+  ]);
+
+  const hasBlockingModal = settingsOpen || onboardingOpen || studyModalOpen;
+  const isInLesson = !hasBlockingModal && isInStudyView;
+
+  const studyTimer = useStudyTimer({
+    isInLesson,
+    forceActive: isGeneratingDay !== null,
+  });
+  const pwaInstall = usePwaInstall();
 
   // Online/Offline listener
   useEffect(() => {
@@ -117,11 +162,6 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', resolvedTheme === 'dark');
   }, [resolvedTheme]);
-
-  const activeDayItem = useMemo(
-    () => SCHEDULE_24_DAYS.find((d) => d.day === activeDay) || SCHEDULE_24_DAYS[0],
-    [activeDay]
-  );
 
   const handleSelectDay = (day: number) => {
     setActiveDay(day);
@@ -255,6 +295,7 @@ export function App() {
           themeMode={settings.theme}
           todayMinutes={studyTimer.todayMinutes}
           targetMinutes={studyTimer.targetMinutes}
+          isInLesson={isInLesson}
           isTimerPaused={studyTimer.isPaused}
           isIdlePaused={studyTimer.isIdlePaused}
           onOpenStudyTimer={() => setStudyModalOpen(true)}
@@ -422,6 +463,7 @@ export function App() {
           todaySeconds={studyTimer.todaySeconds}
           todayMinutes={studyTimer.todayMinutes}
           targetMinutes={studyTimer.targetMinutes}
+          isInLesson={isInStudyView}
           isPaused={studyTimer.isPaused}
           isIdlePaused={studyTimer.isIdlePaused}
           trackerSettings={studyTimer.trackerSettings}

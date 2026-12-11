@@ -29,6 +29,7 @@ interface StudyTimerModalProps {
   todaySeconds: number;
   todayMinutes: number;
   targetMinutes: number;
+  isInLesson: boolean;
   isPaused: boolean;
   isIdlePaused: boolean;
   trackerSettings: StudyTrackerSettings;
@@ -46,6 +47,7 @@ export const StudyTimerModal: React.FC<StudyTimerModalProps> = ({
   todaySeconds,
   todayMinutes,
   targetMinutes,
+  isInLesson,
   isPaused,
   isIdlePaused,
   trackerSettings,
@@ -158,6 +160,8 @@ export const StudyTimerModal: React.FC<StudyTimerModalProps> = ({
                 <p className="text-[11px] text-indigo-100 mt-0.5">
                   {todayMinutes >= targetMinutes
                     ? 'Đã hoàn thành đủ KPI 90 phút hôm nay!'
+                    : !isInLesson
+                    ? 'Chưa vào bài học — chỉ tính giờ khi vào Flashcards, Luyện nói, Thi thử hoặc 5 Stories'
                     : isPaused
                     ? 'Đang tạm dừng đếm thủ công'
                     : isIdlePaused

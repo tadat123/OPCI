@@ -10,6 +10,7 @@ interface TopBarProps {
   themeMode: ThemeMode;
   todayMinutes: number;
   targetMinutes: number;
+  isInLesson: boolean;
   isTimerPaused: boolean;
   isIdlePaused: boolean;
   onOpenStudyTimer: () => void;
@@ -25,6 +26,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   resolvedTheme,
   todayMinutes,
   targetMinutes,
+  isInLesson,
   isTimerPaused,
   isIdlePaused,
   onOpenStudyTimer,
@@ -70,14 +72,22 @@ export const TopBar: React.FC<TopBarProps> = ({
             className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 border transition-colors ${
               goalReached
                 ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                : !isInLesson
+                ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                 : paused
                 ? 'bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300'
                 : 'bg-indigo-500/10 border-indigo-500/25 text-indigo-700 dark:text-indigo-300'
             }`}
-            title="Bộ đếm 90 phút/ngày & Thông báo cố định theo giờ"
+            title={
+              isInLesson
+                ? 'Đang tính giờ học (Bộ đếm 90 phút/ngày)'
+                : 'Chưa vào bài học — chỉ tính giờ khi vào Flashcards / Luyện nói / Thi thử'
+            }
           >
             {goalReached ? (
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+            ) : !isInLesson ? (
+              <Clock className="w-3.5 h-3.5" />
             ) : paused ? (
               <Pause className="w-3.5 h-3.5" />
             ) : (

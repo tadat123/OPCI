@@ -47,6 +47,7 @@ import { getTodayDayNumber } from './utils/format';
 import { useStudyTimer } from './hooks/useStudyTimer';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { TopBar } from './components/TopBar';
+import { DesktopSidebar } from './components/DesktopSidebar';
 import { BottomNav } from './components/BottomNav';
 import { SettingsModal } from './components/SettingsModal';
 import { StudyTimerModal } from './components/StudyTimerModal';
@@ -336,20 +337,44 @@ export function App() {
   };
 
   return (
-    <div className="min-h-dvh bg-slate-100 dark:bg-slate-950 flex justify-center">
-      <div className="w-full max-w-md min-h-dvh bg-slate-50 dark:bg-slate-950 sm:border-x sm:border-slate-200 dark:sm:border-slate-800 flex flex-col relative">
+    <div className="min-h-dvh w-full bg-[#F7F6F2] dark:bg-[#0E0E0D] text-[#141413] dark:text-[#F3F2EC] flex flex-col lg:flex-row">
+      <DesktopSidebar
+        activeDayItem={activeDayItem}
+        activeTab={activeTab}
+        hasApiKey={Boolean(apiKey)}
+        isOnline={isOnline}
+        resolvedTheme={resolvedTheme}
+        todayMinutes={studyTimer.todayMinutes}
+        targetMinutes={studyTimer.targetMinutes}
+        isInLesson={isInLesson}
+        isTimerPaused={studyTimer.isPaused}
+        isIdlePaused={studyTimer.isIdlePaused}
+        onSelectTab={setActiveTab}
+        onOpenStudyTimer={() => setStudyModalOpen(true)}
+        onOpenStories={() => setStoriesOpen(true)}
+        onToggleTheme={() => {
+          const nextTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
+          const updated = { ...settings, theme: nextTheme } as AppSettings;
+          setSettings(updated);
+          saveSettings(updated);
+        }}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+
+      <div className="flex-1 min-w-0 flex flex-col min-h-dvh">
         <TopBar
           activeDayItem={activeDayItem}
           activeTab={activeTab}
           hasApiKey={Boolean(apiKey)}
           isOnline={isOnline}
           resolvedTheme={resolvedTheme}
-          themeMode={settings.theme}
           todayMinutes={studyTimer.todayMinutes}
           targetMinutes={studyTimer.targetMinutes}
           isInLesson={isInLesson}
           isTimerPaused={studyTimer.isPaused}
           isIdlePaused={studyTimer.isIdlePaused}
+          onSelectTab={setActiveTab}
+          onOpenStories={() => setStoriesOpen(true)}
           onOpenStudyTimer={() => setStudyModalOpen(true)}
           onToggleTheme={() => {
             const nextTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
@@ -362,26 +387,28 @@ export function App() {
         />
 
         {studyTimer.activeToast && (
-          <div className="mx-4 mt-3 rounded-2xl border border-indigo-500/30 bg-indigo-600 text-white p-3.5 shadow-lg flex items-start gap-2.5 animate-in fade-in">
-            <BellRing className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-extrabold">{studyTimer.activeToast.title}</p>
-              <p className="text-[11px] text-indigo-100 mt-0.5 leading-relaxed">
-                {studyTimer.activeToast.body}
-              </p>
+          <div className="w-full max-w-6xl mx-auto px-4 md:px-6 lg:px-8 mt-3">
+            <div className="rounded-xl border border-[#2A2A27] bg-[#141413] text-[#F3F2EC] p-3.5 shadow-lg flex items-start gap-2.5">
+              <BellRing className="w-4.5 h-4.5 text-[#EF5B3A] shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-bold">{studyTimer.activeToast.title}</p>
+                <p className="text-[11px] text-[#B8B6AE] mt-0.5 leading-relaxed">
+                  {studyTimer.activeToast.body}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={studyTimer.dismissToast}
+                className="p-1 rounded-lg hover:bg-white/15 shrink-0"
+                aria-label="Đóng thông báo"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={studyTimer.dismissToast}
-              className="p-1 rounded-lg hover:bg-white/15 shrink-0"
-              aria-label="Đóng thông báo"
-            >
-              <X className="w-4 h-4" />
-            </button>
           </div>
         )}
 
-        <main className="flex-1 px-4 pt-4 pb-24">
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 lg:px-8 pt-4 md:pt-6 lg:pt-8 pb-24 md:pb-10">
           {activeTab === 'roadmap' && (
             <RoadmapTab
               activeDay={activeDay}
@@ -466,83 +493,83 @@ export function App() {
             />
           )}
         </main>
-
-        <UniversalStoriesDrawer
-          stories={universalStories}
-          onUpdateStories={(updated) => {
-            setUniversalStories(updated);
-            saveUniversalStories(updated);
-          }}
-          isOpen={storiesOpen}
-          onSetOpen={setStoriesOpen}
-        />
-
-        <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
-
-        <SettingsModal
-          isOpen={settingsOpen}
-          apiKey={apiKey}
-          settings={settings}
-          onClose={() => setSettingsOpen(false)}
-          onSaveApiKey={(key) => {
-            setApiKey(key);
-            saveApiKey(key);
-          }}
-          onSaveSettings={(s) => {
-            setSettings(s);
-            saveSettings(s);
-          }}
-          onBackupImported={handleReloadFromBackup}
-          onOpenPwaSetup={() => setOnboardingOpen(true)}
-        />
-
-        <OnboardingPwaModal
-          isOpen={onboardingOpen}
-          platform={pwaInstall.platform}
-          isStandalone={pwaInstall.isStandalone}
-          canPromptInstall={pwaInstall.canPromptInstall}
-          apiKey={apiKey}
-          ttsRate={settings.ttsRate}
-          ttsVoiceURI={settings.ttsVoiceURI}
-          onPromptInstall={pwaInstall.promptInstall}
-          onSaveApiKey={(key) => {
-            setApiKey(key);
-            saveApiKey(key);
-          }}
-          onComplete={() => {
-            saveHasOnboarded(true);
-            setOnboardingOpen(false);
-          }}
-        />
-
-        <StudyTimerModal
-          isOpen={studyModalOpen}
-          todaySeconds={studyTimer.todaySeconds}
-          todayMinutes={studyTimer.todayMinutes}
-          targetMinutes={studyTimer.targetMinutes}
-          isInLesson={isInStudyView}
-          isPaused={studyTimer.isPaused}
-          isIdlePaused={studyTimer.isIdlePaused}
-          trackerSettings={studyTimer.trackerSettings}
-          dailyHistory={studyTimer.dailyHistory}
-          onClose={() => setStudyModalOpen(false)}
-          onTogglePause={() => studyTimer.setManualPaused(!studyTimer.isPaused)}
-          onAdjustMinutes={studyTimer.adjustMinutes}
-          onResetToday={studyTimer.resetToday}
-          onUpdateSettings={studyTimer.updateTrackerSettings}
-          onSendTestNotification={studyTimer.sendTestReminder}
-        />
-
-        <OpicSurveyModal
-          isOpen={surveyOpen}
-          survey={opicSurvey}
-          onClose={() => setSurveyOpen(false)}
-          onSave={(next) => {
-            setOpicSurvey(next);
-            saveOpicSurvey(next);
-          }}
-        />
       </div>
+
+      <UniversalStoriesDrawer
+        stories={universalStories}
+        onUpdateStories={(updated) => {
+          setUniversalStories(updated);
+          saveUniversalStories(updated);
+        }}
+        isOpen={storiesOpen}
+        onSetOpen={setStoriesOpen}
+      />
+
+      <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+
+      <SettingsModal
+        isOpen={settingsOpen}
+        apiKey={apiKey}
+        settings={settings}
+        onClose={() => setSettingsOpen(false)}
+        onSaveApiKey={(key) => {
+          setApiKey(key);
+          saveApiKey(key);
+        }}
+        onSaveSettings={(s) => {
+          setSettings(s);
+          saveSettings(s);
+        }}
+        onBackupImported={handleReloadFromBackup}
+        onOpenPwaSetup={() => setOnboardingOpen(true)}
+      />
+
+      <OnboardingPwaModal
+        isOpen={onboardingOpen}
+        platform={pwaInstall.platform}
+        isStandalone={pwaInstall.isStandalone}
+        canPromptInstall={pwaInstall.canPromptInstall}
+        apiKey={apiKey}
+        ttsRate={settings.ttsRate}
+        ttsVoiceURI={settings.ttsVoiceURI}
+        onPromptInstall={pwaInstall.promptInstall}
+        onSaveApiKey={(key) => {
+          setApiKey(key);
+          saveApiKey(key);
+        }}
+        onComplete={() => {
+          saveHasOnboarded(true);
+          setOnboardingOpen(false);
+        }}
+      />
+
+      <StudyTimerModal
+        isOpen={studyModalOpen}
+        todaySeconds={studyTimer.todaySeconds}
+        todayMinutes={studyTimer.todayMinutes}
+        targetMinutes={studyTimer.targetMinutes}
+        isInLesson={isInStudyView}
+        isPaused={studyTimer.isPaused}
+        isIdlePaused={studyTimer.isIdlePaused}
+        trackerSettings={studyTimer.trackerSettings}
+        dailyHistory={studyTimer.dailyHistory}
+        onClose={() => setStudyModalOpen(false)}
+        onTogglePause={() => studyTimer.setManualPaused(!studyTimer.isPaused)}
+        onAdjustMinutes={studyTimer.adjustMinutes}
+        onResetToday={studyTimer.resetToday}
+        onUpdateSettings={studyTimer.updateTrackerSettings}
+        onSendTestNotification={studyTimer.sendTestReminder}
+      />
+
+      <OpicSurveyModal
+        isOpen={surveyOpen}
+        survey={opicSurvey}
+        onClose={() => setSurveyOpen(false)}
+        onSave={(next) => {
+          setOpicSurvey(next);
+          saveOpicSurvey(next);
+        }}
+      />
     </div>
   );
 }

@@ -10,7 +10,6 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
-  Sparkles,
   Star,
   Volume2,
   X,
@@ -301,65 +300,429 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
   const isGenerating = isGeneratingDay === activeDayItem.day;
 
   return (
-    <div className="space-y-4 pb-6">
-      {/* Deck Mode Switcher (3 modes) */}
-      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80">
-        <button
-          type="button"
-          onClick={() => setDeckMode('default')}
-          className={`py-2 px-1.5 rounded-xl text-[11px] font-bold transition-all truncate ${
-            deckMode === 'default'
-              ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
-              : 'text-slate-600 dark:text-slate-400'
-          }`}
-        >
-          Kho mặc định ({allBuiltInAndCustom.length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setDeckMode('today')}
-          className={`py-2 px-1.5 rounded-xl text-[11px] font-bold transition-all truncate ${
-            deckMode === 'today'
-              ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
-              : 'text-slate-600 dark:text-slate-400'
-          }`}
-        >
-          Bài Ngày {activeDayItem.day}
-        </button>
-        <button
-          type="button"
-          onClick={() => setDeckMode('unmastered')}
-          className={`py-2 px-1.5 rounded-xl text-[11px] font-bold transition-all truncate ${
-            deckMode === 'unmastered'
-              ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
-              : 'text-slate-600 dark:text-slate-400'
-          }`}
-        >
-          Chưa thuộc
-        </button>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start pb-6">
+      {/* LEFT / MAIN FLASHCARD STAGE */}
+      <div className="lg:col-span-7 space-y-4 min-w-0">
+        {/* Deck Mode Switcher (3 modes) */}
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#ECEAE2] dark:bg-[#1C1C1A] border border-[#E6E3DB] dark:border-[#2A2A27]">
+          <button
+            type="button"
+            onClick={() => setDeckMode('default')}
+            className={`py-2 px-1.5 rounded-lg text-[11px] font-bold transition-colors truncate ${
+              deckMode === 'default'
+                ? 'bg-white dark:bg-[#171715] text-[#141413] dark:text-[#F3F2EC] shadow-2xs'
+                : 'text-[#6B6963] dark:text-[#9B9991] hover:text-[#141413] dark:hover:text-[#F3F2EC]'
+            }`}
+          >
+            <span className="sm:hidden">Mặc định</span>
+            <span className="hidden sm:inline">Kho mặc định</span> ({allBuiltInAndCustom.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeckMode('today')}
+            className={`py-2 px-1.5 rounded-lg text-[11px] font-bold transition-colors truncate ${
+              deckMode === 'today'
+                ? 'bg-white dark:bg-[#171715] text-[#141413] dark:text-[#F3F2EC] shadow-2xs'
+                : 'text-[#6B6963] dark:text-[#9B9991] hover:text-[#141413] dark:hover:text-[#F3F2EC]'
+            }`}
+          >
+            Bài Ngày {activeDayItem.day}
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeckMode('unmastered')}
+            className={`py-2 px-1.5 rounded-lg text-[11px] font-bold transition-colors truncate ${
+              deckMode === 'unmastered'
+                ? 'bg-white dark:bg-[#171715] text-[#141413] dark:text-[#F3F2EC] shadow-2xs'
+                : 'text-[#6B6963] dark:text-[#9B9991] hover:text-[#141413] dark:hover:text-[#F3F2EC]'
+            }`}
+          >
+            Chưa thuộc
+          </button>
+        </div>
+
+        {/* Empty / Ungenerated State */}
+        {deckMode === 'today' && !todayLesson && (
+          <div className="rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] p-6 text-center space-y-4">
+            {isGenerating ? (
+              <div className="space-y-3 py-4 animate-pulse">
+                <Loader2 className="w-8 h-8 text-[#D94826] animate-spin mx-auto" />
+                <p className="text-sm font-semibold text-[#141413] dark:text-[#F3F2EC]">
+                  Gemini AI đang tạo bộ 20 Flashcards (Từ cơ bản + Cụm AL)...
+                </p>
+                <div className="h-3 bg-[#E6E3DB] dark:bg-[#2A2A27] rounded w-2/3 mx-auto" />
+              </div>
+            ) : (
+              <>
+                <div className="w-11 h-11 rounded-xl bg-[#F7F6F2] dark:bg-[#232320] border border-[#E6E3DB] dark:border-[#2A2A27] text-[#D94826] dark:text-[#EF5B3A] flex items-center justify-center mx-auto font-mono font-bold text-sm">
+                  20
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold text-[#141413] dark:text-[#F3F2EC]">
+                    Ngày {activeDayItem.day}: {activeDayItem.title}
+                  </h3>
+                  <p className="text-xs text-[#6B6963] dark:text-[#9B9991]">
+                    {activeDayItem.mode === 'mini_mock' || activeDayItem.mode === 'full_mock'
+                      ? 'Đây là ngày Thi thử (Mock Test). Bạn có thể chuyển sang tab Thi thử hoặc Ôn từ chưa thuộc.'
+                      : activeDayItem.mode === 'final_review'
+                      ? 'Ngày ôn tập cuối không tạo từ mới. Hãy chuyển sang tab "Chưa thuộc" để ôn lại.'
+                      : 'Chưa có dữ liệu từ vựng cho ngày này. Bấm nút bên dưới để AI tạo bài học.'}
+                  </p>
+                </div>
+                {generationError && (
+                  <p className="text-xs text-[#D94826] bg-[#D94826]/10 p-2.5 rounded-xl">
+                    {generationError}
+                  </p>
+                )}
+                {activeDayItem.mode !== 'mini_mock' &&
+                  activeDayItem.mode !== 'full_mock' &&
+                  activeDayItem.mode !== 'final_review' && (
+                    <button
+                      type="button"
+                      onClick={() => void onGenerateDay(activeDayItem)}
+                      className="w-full py-3 rounded-xl bg-[#141413] hover:bg-[#272724] dark:bg-[#F3F2EC] dark:hover:bg-[#E2E0D8] text-[#F7F6F2] dark:text-[#141413] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors"
+                    >
+                      Tạo bài học 20 từ với Gemini AI
+                    </button>
+                  )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Upgrade banner if cached day has < 20 cards */}
+        {deckMode === 'today' &&
+          todayLesson &&
+          todayLesson.flashcards.length < 20 &&
+          !isGenerating &&
+          activeDayItem.mode !== 'final_review' && (
+            <div className="rounded-2xl border border-[#15803D]/30 bg-[#15803D]/8 p-3.5 flex items-center justify-between gap-3">
+              <div className="text-xs text-[#141413] dark:text-[#F3F2EC]">
+                <p className="font-bold">
+                  Bài này mới có {todayLesson.flashcards.length} từ cũ
+                </p>
+                <p className="text-[11px] text-[#6B6963] dark:text-[#9B9991]">
+                  Bấm tạo lại để nâng cấp đủ 20 từ (9 Từ cơ bản + 11 Cụm AL).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void onGenerateDay(activeDayItem)}
+                className="shrink-0 px-3 py-2 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-bold inline-flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                Đủ 20 từ
+              </button>
+            </div>
+          )}
+
+        {/* Category Filter Strip */}
+        {rawDeckCards.length > 0 && (
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar md:flex-wrap md:overflow-visible pb-0.5">
+            {(
+              [
+                { id: 'ALL', label: 'Tất cả' },
+                { id: 'Core Vocab', label: 'Từ cơ bản' },
+                { id: 'Collocation', label: 'Collocation' },
+                { id: 'Phrasal Verb', label: 'Phrasal Verb' },
+                { id: 'Idiom', label: 'Idiom' },
+              ] as Array<{ id: CategoryFilter; label: string }>
+            ).map((tab) => {
+              const count = categoryCounts[tab.id];
+              if (tab.id !== 'ALL' && count === 0) return null;
+              const active = categoryFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(tab.id)}
+                  className={`shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${
+                    active
+                      ? 'bg-[#141413] dark:bg-[#F3F2EC] text-[#F7F6F2] dark:text-[#141413] border-[#141413] dark:border-[#F3F2EC]'
+                      : 'bg-white dark:bg-[#171715] text-[#6B6963] dark:text-[#9B9991] border-[#E6E3DB] dark:border-[#2A2A27] hover:border-[#141413]/40'
+                  }`}
+                >
+                  {tab.label} ({count})
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Deck Active */}
+        {deckCards.length > 0 && (
+          <>
+            {/* Progress header */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#6B6963] dark:text-[#9B9991]">
+                <span>
+                  Đã thuộc: <b className="font-mono text-[#141413] dark:text-[#F3F2EC]">{masteredInDeckCount} / {deckCards.length}</b> thẻ
+                </span>
+                <span className="font-mono">Còn lại: {queueIds.length}</span>
+              </div>
+              <div className="h-2 rounded-full bg-[#E6E3DB] dark:bg-[#2A2A27] overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#15803D] transition-all duration-300"
+                  style={{
+                    width: `${Math.round((masteredInDeckCount / deckCards.length) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {currentCard ? (
+              <>
+                {/* 3D Flip Card */}
+                <div
+                  className="perspective-1000 w-full h-[340px] sm:h-[380px] lg:h-[400px] cursor-pointer select-none"
+                  onClick={() => setFlipped((f) => !f)}
+                >
+                  <div
+                    className={`relative w-full h-full transition-transform duration-500 preserve-3d ${
+                      flipped ? 'rotate-y-180' : ''
+                    }`}
+                  >
+                    {/* FRONT FACE */}
+                    <div className="absolute inset-0 backface-hidden rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] p-5 sm:p-6 shadow-sm flex flex-col justify-between">
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold border ${
+                            currentCard.type === 'Core Vocab'
+                              ? 'bg-[#15803D]/10 border-[#15803D]/25 text-[#15803D] dark:text-emerald-400'
+                              : 'bg-[#F7F6F2] dark:bg-[#232320] border-[#E6E3DB] dark:border-[#2A2A27] text-[#141413] dark:text-[#F3F2EC]'
+                          }`}
+                        >
+                          {currentCard.type === 'Core Vocab'
+                            ? 'Core Vocab · Từ cơ bản'
+                            : currentCard.type}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleStar(currentCard.id);
+                            }}
+                            className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/5"
+                            aria-label="Đánh dấu sao"
+                          >
+                            <Star
+                              className={`w-5 h-5 ${
+                                starredCardIds.includes(currentCard.id)
+                                  ? 'fill-amber-400 text-amber-400'
+                                  : 'text-[#6B6963]'
+                              }`}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              speakText(currentCard.term, { rate: ttsRate, voiceURI: ttsVoiceURI });
+                            }}
+                            className="w-10 h-10 rounded-xl bg-[#141413] dark:bg-[#F3F2EC] text-[#F7F6F2] dark:text-[#141413] flex items-center justify-center hover:opacity-90 transition-opacity"
+                            aria-label="Nghe phát âm"
+                          >
+                            <Volume2 className="w-5 h-5" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="text-center space-y-2 px-2">
+                        <p className="text-2xl sm:text-3xl font-extrabold text-[#141413] dark:text-[#F3F2EC] leading-tight">
+                          {currentCard.term}
+                        </p>
+                        <p className="text-xs font-mono text-[#6B6963] dark:text-[#9B9991]">
+                          {currentCard.sourceDay === 0
+                            ? 'Kho từ mặc định OPIc AL'
+                            : `Day ${currentCard.sourceDay}`}
+                        </p>
+                      </div>
+
+                      <p className="text-center text-xs font-medium text-[#6B6963] dark:text-[#9B9991]">
+                        Chạm vào thẻ để xem IPA, nghĩa tiếng Việt & ví dụ AL
+                      </p>
+                    </div>
+
+                    {/* BACK FACE */}
+                    <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-2xl border border-[#141413]/30 dark:border-[#F3F2EC]/30 bg-white dark:bg-[#171715] p-5 sm:p-6 shadow-sm flex flex-col justify-between overflow-y-auto">
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-lg sm:text-xl font-extrabold text-[#D94826] dark:text-[#EF5B3A]">
+                              {currentCard.term}
+                            </p>
+                            <p className="text-sm font-mono text-[#6B6963] dark:text-[#9B9991]">
+                              {currentCard.ipa}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              speakText(currentCard.example, { rate: ttsRate, voiceURI: ttsVoiceURI });
+                            }}
+                            className="w-9 h-9 rounded-lg border border-[#E6E3DB] dark:border-[#2A2A27] bg-[#F7F6F2] dark:bg-[#232320] text-[#141413] dark:text-[#F3F2EC] flex items-center justify-center shrink-0"
+                            title="Nghe câu ví dụ"
+                          >
+                            <Volume2 className="w-4.5 h-4.5" />
+                          </button>
+                        </div>
+
+                        <div className="p-3 rounded-xl bg-[#15803D]/10 border border-[#15803D]/25">
+                          <p className="text-sm font-bold text-[#15803D] dark:text-emerald-300">
+                            {currentCard.meaning_vi}
+                          </p>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#6B6963] dark:text-[#9B9991]">
+                            Ví dụ chuẩn OPIc AL:
+                          </p>
+                          <p className="text-xs sm:text-sm leading-relaxed text-[#141413] dark:text-[#F3F2EC] bg-[#F7F6F2] dark:bg-[#232320] p-3 rounded-xl">
+                            "{currentCard.example}"
+                          </p>
+
+                          {currentCard.extraExamples?.map((ex, i) => (
+                            <div
+                              key={i}
+                              className="flex items-start justify-between gap-2 text-xs leading-relaxed text-[#141413] dark:text-[#F3F2EC] bg-[#D94826]/8 border border-[#D94826]/20 p-2.5 rounded-xl"
+                            >
+                              <span>"{ex}"</span>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  speakText(ex, { rate: ttsRate, voiceURI: ttsVoiceURI });
+                                }}
+                                className="shrink-0 text-[#D94826] dark:text-[#EF5B3A]"
+                              >
+                                <Volume2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+
+                        {exampleError && (
+                          <p className="text-[11px] text-[#D94826]">{exampleError}</p>
+                        )}
+                      </div>
+
+                      <div className="pt-3 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={handleExtraExample}
+                          disabled={loadingExample}
+                          className="px-3 py-2 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-[#F7F6F2] dark:bg-[#232320] text-[#141413] dark:text-[#F3F2EC] text-xs font-bold inline-flex items-center gap-1.5 hover:border-[#141413] disabled:opacity-60"
+                        >
+                          {loadingExample ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5" />
+                          )}
+                          Ví dụ khác (AI)
+                        </button>
+                        <span className="text-[11px] text-[#6B6963]">Chạm để lật lại</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom Action Buttons */}
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={handleNotYet}
+                    className="py-3.5 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] hover:border-[#D94826] text-[#141413] dark:text-[#F3F2EC] font-bold text-sm flex items-center justify-center gap-2 active:scale-98 transition-all"
+                  >
+                    <X className="w-4.5 h-4.5 text-[#D94826]" />
+                    Chưa nhớ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleMastered}
+                    className="py-3.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white font-bold text-sm flex items-center justify-center gap-2 active:scale-98 transition-all"
+                  >
+                    <Check className="w-4.5 h-4.5" />
+                    Đã thuộc
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-2xl border border-[#15803D]/30 bg-[#15803D]/8 p-6 text-center space-y-4">
+                <div className="w-12 h-12 rounded-full bg-[#15803D] text-white flex items-center justify-center mx-auto">
+                  <Check className="w-6 h-6" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-bold text-[#141413] dark:text-[#F3F2EC]">
+                    Tuyệt vời! Bạn đã xong phiên Flashcards này
+                  </h3>
+                  <p className="text-xs text-[#6B6963] dark:text-[#9B9991]">
+                    Hãy chuyển ngay sang Phòng Luyện Nói để áp dụng các cụm từ vừa học vào câu trả lời!
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleReviewAllAgain}
+                    className="py-2.5 px-3 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] text-[#141413] dark:text-[#F3F2EC] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <RotateCcw className="w-4 h-4" />
+                    Ôn lại cả bộ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigateTab('practice')}
+                    className="py-2.5 px-3 rounded-xl bg-[#15803D] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Mic className="w-4 h-4" />
+                    Sang Luyện nói
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {deckMode === 'unmastered' && deckCards.length === 0 && (
+          <div className="rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] p-6 text-center space-y-2">
+            <p className="text-sm font-bold text-[#141413] dark:text-[#F3F2EC]">
+              Không còn từ vựng nào chưa thuộc!
+            </p>
+            <p className="text-xs text-[#6B6963] dark:text-[#9B9991]">
+              Hoặc bạn chưa tạo bài học nào. Hãy tạo bài học ở Lộ trình hoặc bấm "Chưa nhớ" trên các thẻ cần ôn thêm.
+            </p>
+          </div>
+        )}
       </div>
 
-      {/* Similar Vocab & Writing Prompt Assistant */}
-      <div className="rounded-2xl border border-indigo-500/25 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
-        <button
-          type="button"
-          onClick={() => setWriterOpen((o) => !o)}
-          className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-        >
-          <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
-            <PenTool className="w-3.5 h-3.5" />
-            Tạo từ vựng tương tự & Prompt viết bài AL
-          </span>
-          {writerOpen ? (
-            <ChevronUp className="w-4 h-4 text-slate-400" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-slate-400" />
-          )}
-        </button>
+      {/* RIGHT COLUMN: Similar Vocab & Writing Prompt Assistant (Open by default on Desktop) */}
+      <aside className="lg:col-span-5 lg:sticky lg:top-8 min-w-0">
+        <div className="rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setWriterOpen((o) => !o)}
+            className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#F7F6F2] dark:hover:bg-white/[0.03] lg:hover:bg-transparent lg:cursor-default transition-colors"
+          >
+            <span className="text-xs font-bold text-[#141413] dark:text-[#F3F2EC] flex items-center gap-2">
+              <PenTool className="w-3.5 h-3.5 text-[#D94826] dark:text-[#EF5B3A]" />
+              Tạo từ vựng tương tự & Prompt viết bài AL
+            </span>
+            <span className="lg:hidden text-[#6B6963]">
+              {writerOpen ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
+            </span>
+          </button>
 
-        {writerOpen && (
-          <div className="px-3.5 pb-3.5 pt-1 border-t border-slate-100 dark:border-slate-800 space-y-3">
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <div
+            className={`${
+              writerOpen ? 'block' : 'hidden lg:block'
+            } px-4 pb-4 pt-2 border-t border-[#E6E3DB] dark:border-[#2A2A27] space-y-3`}
+          >
+            <p className="text-[11px] text-[#6B6963] dark:text-[#9B9991] leading-relaxed">
               Nhập chủ đề hoặc ý tưởng bài nói, rồi bấm <b>Copy Prompt mẫu</b> (dán sang ChatGPT/Gemini) hoặc gọi AI tạo trực tiếp 15 cụm cùng phong cách bộ từ mặc định.
             </p>
 
@@ -368,16 +731,16 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
               value={topicIdea}
               onChange={(e) => setTopicIdea(e.target.value)}
               placeholder="VD: Kể về dự án IT gặp bug gấp, hoặc đi dạo công viên cuối tuần..."
-              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3 py-2 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-[#F7F6F2] dark:bg-[#0E0E0D] text-xs text-[#141413] dark:text-[#F3F2EC] focus:outline-none focus:ring-2 focus:ring-[#D94826]"
             />
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => void handleCopyPrompt()}
-                className="py-2 px-2.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                className="py-2 px-2.5 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-[#F7F6F2] dark:bg-[#232320] text-[#141413] dark:text-[#F3F2EC] text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:border-[#141413]"
               >
-                {copiedPrompt ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedPrompt ? <Check className="w-3.5 h-3.5 text-[#15803D]" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedPrompt ? 'Đã copy Prompt!' : 'Copy Prompt mẫu'}
               </button>
 
@@ -385,12 +748,12 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
                 type="button"
                 disabled={!topicIdea.trim() || loadingSimilar}
                 onClick={() => void handleGenerateSimilarVocab()}
-                className="py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+                className="py-2 px-2.5 rounded-xl bg-[#141413] hover:bg-[#272724] dark:bg-[#F3F2EC] dark:hover:bg-[#E2E0D8] disabled:opacity-50 text-[#F7F6F2] dark:text-[#141413] text-xs font-bold inline-flex items-center justify-center gap-1.5"
               >
                 {loadingSimilar ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 ) : (
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5" />
                 )}
                 Gợi ý 15 từ (AI)
               </button>
@@ -399,31 +762,31 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
             <button
               type="button"
               onClick={() => setShowPromptPreview((p) => !p)}
-              className="text-[11px] font-semibold text-slate-500 hover:text-indigo-600"
+              className="text-[11px] font-semibold text-[#6B6963] hover:text-[#D94826] dark:hover:text-[#EF5B3A]"
             >
               {showPromptPreview ? 'Ẩn nội dung Prompt mẫu' : 'Xem trước nội dung Prompt mẫu'}
             </button>
 
             {showPromptPreview && (
-              <pre className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] leading-relaxed whitespace-pre-wrap text-slate-700 dark:text-slate-300 max-h-48 overflow-y-auto">
+              <pre className="p-2.5 rounded-xl bg-[#F7F6F2] dark:bg-[#0E0E0D] border border-[#E6E3DB] dark:border-[#2A2A27] text-[10px] leading-relaxed whitespace-pre-wrap text-[#141413] dark:text-[#E5E3DB] max-h-48 overflow-y-auto">
                 {buildSimilarVocabMasterPrompt(topicIdea)}
               </pre>
             )}
 
             {similarError && (
-              <p className="text-[11px] text-rose-500 bg-rose-500/10 p-2 rounded-xl">
+              <p className="text-[11px] text-[#D94826] bg-[#D94826]/10 p-2 rounded-xl">
                 {similarError}
               </p>
             )}
 
             {similarResults.length > 0 && (
               <div className="space-y-2 pt-1">
-                <div className="max-h-44 overflow-y-auto space-y-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[11px]">
+                <div className="max-h-56 overflow-y-auto space-y-1.5 p-2.5 rounded-xl bg-[#F7F6F2] dark:bg-[#0E0E0D] border border-[#E6E3DB] dark:border-[#2A2A27] text-[11px]">
                   {similarResults.map((c) => (
                     <div key={c.id} className="leading-snug">
-                      <span className="font-bold text-slate-900 dark:text-slate-100">{c.term}</span>{' '}
-                      <span className="font-mono text-indigo-600 dark:text-indigo-400">{c.ipa}</span>{' '}
-                      <span className="text-slate-500">| {c.meaning_vi}</span>
+                      <span className="font-bold text-[#141413] dark:text-[#F3F2EC]">{c.term}</span>{' '}
+                      <span className="font-mono text-[#D94826] dark:text-[#EF5B3A]">{c.ipa}</span>{' '}
+                      <span className="text-[#6B6963]">| {c.meaning_vi}</span>
                     </div>
                   ))}
                 </div>
@@ -432,16 +795,16 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleCopySimilarResults()}
-                    className="py-2 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1"
+                    className="py-2 px-2.5 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] text-xs font-bold inline-flex items-center justify-center gap-1"
                   >
-                    {copiedResults ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedResults ? <Check className="w-3.5 h-3.5 text-[#15803D]" /> : <Copy className="w-3.5 h-3.5" />}
                     {copiedResults ? 'Đã copy list!' : 'Copy danh sách'}
                   </button>
                   <button
                     type="button"
                     disabled={savedSimilarToDeck}
                     onClick={handleSaveSimilarToDeck}
-                    className="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-700/60 text-white text-xs font-bold inline-flex items-center justify-center gap-1"
+                    className="py-2 px-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] disabled:opacity-60 text-white text-xs font-bold inline-flex items-center justify-center gap-1"
                   >
                     {savedSimilarToDeck ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
                     {savedSimilarToDeck ? 'Đã lưu vào Kho' : 'Lưu vào Kho'}
@@ -450,361 +813,8 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
               </div>
             )}
           </div>
-        )}
-      </div>
-
-      {/* Empty / Ungenerated State */}
-      {deckMode === 'today' && !todayLesson && (
-        <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center space-y-4">
-          {isGenerating ? (
-            <div className="space-y-3 py-4 animate-pulse">
-              <Loader2 className="w-8 h-8 text-indigo-500 animate-spin mx-auto" />
-              <p className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-                Gemini AI đang tạo bộ 20 Flashcards (Từ cơ bản + Cụm AL)...
-              </p>
-              <div className="h-3 bg-slate-200 dark:bg-slate-800 rounded w-2/3 mx-auto" />
-            </div>
-          ) : (
-            <>
-              <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto">
-                <Sparkles className="w-6 h-6" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-base font-bold">Ngày {activeDayItem.day}: {activeDayItem.title}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {activeDayItem.mode === 'mini_mock' || activeDayItem.mode === 'full_mock'
-                    ? 'Đây là ngày Thi thử (Mock Test). Bạn có thể chuyển sang tab Thi thử hoặc Ôn từ chưa thuộc.'
-                    : activeDayItem.mode === 'final_review'
-                    ? 'Ngày ôn tập cuối không tạo từ mới. Hãy chuyển sang tab "Chưa thuộc (Tất cả)" để ôn lại.'
-                    : 'Chưa có dữ liệu từ vựng cho ngày này. Bấm nút bên dưới để AI tạo bài học.'}
-                </p>
-              </div>
-              {generationError && (
-                <p className="text-xs text-rose-500 bg-rose-500/10 p-2.5 rounded-xl">
-                  {generationError}
-                </p>
-              )}
-              {activeDayItem.mode !== 'mini_mock' &&
-                activeDayItem.mode !== 'full_mock' &&
-                activeDayItem.mode !== 'final_review' && (
-                  <button
-                    type="button"
-                    onClick={() => void onGenerateDay(activeDayItem)}
-                    className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold inline-flex items-center justify-center gap-2"
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    Generate Lesson with Gemini AI
-                  </button>
-                )}
-            </>
-          )}
         </div>
-      )}
-
-      {/* Upgrade banner if cached day has < 20 cards */}
-      {deckMode === 'today' &&
-        todayLesson &&
-        todayLesson.flashcards.length < 20 &&
-        !isGenerating &&
-        activeDayItem.mode !== 'final_review' && (
-          <div className="rounded-2xl border border-teal-500/30 bg-teal-500/10 p-3 flex items-center justify-between gap-3">
-            <div className="text-xs text-teal-800 dark:text-teal-200">
-              <p className="font-bold">
-                Bài này mới có {todayLesson.flashcards.length} từ cũ
-              </p>
-              <p className="text-[11px] opacity-90">
-                Bấm tạo lại để nâng cấp đủ 20 từ (9 Từ cơ bản + 11 Cụm AL).
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void onGenerateDay(activeDayItem)}
-              className="shrink-0 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Đủ 20 từ
-            </button>
-          </div>
-        )}
-
-      {/* Category Filter Strip */}
-      {rawDeckCards.length > 0 && (
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          {(
-            [
-              { id: 'ALL', label: 'Tất cả' },
-              { id: 'Core Vocab', label: 'Từ cơ bản' },
-              { id: 'Collocation', label: 'Collocation' },
-              { id: 'Phrasal Verb', label: 'Phrasal Verb' },
-              { id: 'Idiom', label: 'Idiom' },
-            ] as Array<{ id: CategoryFilter; label: string }>
-          ).map((tab) => {
-            const count = categoryCounts[tab.id];
-            if (tab.id !== 'ALL' && count === 0) return null;
-            const active = categoryFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setCategoryFilter(tab.id)}
-                className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors ${
-                  active
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'
-                }`}
-              >
-                {tab.label} ({count})
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Deck Active */}
-      {deckCards.length > 0 && (
-        <>
-          {/* Progress header */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
-              <span>
-                Đã thuộc: {masteredInDeckCount} / {deckCards.length} thẻ
-              </span>
-              <span>Còn lại trong phiên: {queueIds.length}</span>
-            </div>
-            <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                style={{
-                  width: `${Math.round((masteredInDeckCount / deckCards.length) * 100)}%`,
-                }}
-              />
-            </div>
-          </div>
-
-          {currentCard ? (
-            <>
-              {/* 3D Flip Card */}
-              <div
-                className="perspective-1000 w-full h-[350px] cursor-pointer select-none"
-                onClick={() => setFlipped((f) => !f)}
-              >
-                <div
-                  className={`relative w-full h-full transition-transform duration-500 preserve-3d ${
-                    flipped ? 'rotate-y-180' : ''
-                  }`}
-                >
-                  {/* FRONT FACE */}
-                  <div className="absolute inset-0 backface-hidden rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-md flex flex-col justify-between">
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-bold ${
-                          currentCard.type === 'Core Vocab'
-                            ? 'bg-teal-500/15 text-teal-700 dark:text-teal-300'
-                            : 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400'
-                        }`}
-                      >
-                        {currentCard.type === 'Core Vocab'
-                          ? 'Core Vocab • Từ cơ bản'
-                          : currentCard.type}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onToggleStar(currentCard.id);
-                          }}
-                          className="w-9 h-9 rounded-xl flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800"
-                          aria-label="Đánh dấu sao"
-                        >
-                          <Star
-                            className={`w-5 h-5 ${
-                              starredCardIds.includes(currentCard.id)
-                                ? 'fill-amber-400 text-amber-400'
-                                : 'text-slate-400'
-                            }`}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speakText(currentCard.term, { rate: ttsRate, voiceURI: ttsVoiceURI });
-                          }}
-                          className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm hover:bg-indigo-700"
-                          aria-label="Nghe phát âm"
-                        >
-                          <Volume2 className="w-5 h-5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="text-center space-y-2 px-2">
-                      <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
-                        {currentCard.term}
-                      </p>
-                      <p className="text-xs text-slate-400">
-                        {currentCard.sourceDay === 0
-                          ? 'Kho từ mặc định OPIc AL'
-                          : `Day ${currentCard.sourceDay}`}
-                      </p>
-                    </div>
-
-                    <p className="text-center text-xs font-medium text-slate-400">
-                      Chạm vào thẻ để xem IPA, nghĩa tiếng Việt & ví dụ AL
-                    </p>
-                  </div>
-
-                  {/* BACK FACE */}
-                  <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl border border-indigo-500/30 bg-white dark:bg-slate-900 p-5 shadow-md flex flex-col justify-between overflow-y-auto">
-                    <div className="space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">
-                            {currentCard.term}
-                          </p>
-                          <p className="text-sm font-mono text-slate-500 dark:text-slate-400">
-                            {currentCard.ipa}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            speakText(currentCard.example, { rate: ttsRate, voiceURI: ttsVoiceURI });
-                          }}
-                          className="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0"
-                          title="Nghe câu ví dụ"
-                        >
-                          <Volume2 className="w-4.5 h-4.5" />
-                        </button>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
-                        <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">
-                          {currentCard.meaning_vi}
-                        </p>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                          Ví dụ chuẩn OPIc AL:
-                        </p>
-                        <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/70 p-2.5 rounded-xl">
-                          "{currentCard.example}"
-                        </p>
-
-                        {currentCard.extraExamples?.map((ex, i) => (
-                          <div
-                            key={i}
-                            className="flex items-start justify-between gap-2 text-xs leading-relaxed text-indigo-800 dark:text-indigo-200 bg-indigo-500/8 p-2.5 rounded-xl"
-                          >
-                            <span>"{ex}"</span>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                speakText(ex, { rate: ttsRate, voiceURI: ttsVoiceURI });
-                              }}
-                              className="shrink-0 text-indigo-600 dark:text-indigo-400"
-                            >
-                              <Volume2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-
-                      {exampleError && (
-                        <p className="text-[11px] text-rose-500">{exampleError}</p>
-                      )}
-                    </div>
-
-                    <div className="pt-2 flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={handleExtraExample}
-                        disabled={loadingExample}
-                        className="px-3 py-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-indigo-500/20 disabled:opacity-60"
-                      >
-                        {loadingExample ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Sparkles className="w-3.5 h-3.5" />
-                        )}
-                        Ví dụ khác
-                      </button>
-                      <span className="text-[11px] text-slate-400">Chạm để lật lại</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Bottom Action Buttons */}
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={handleNotYet}
-                  className="py-3.5 rounded-2xl border-2 border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold text-sm flex items-center justify-center gap-2 active:scale-98 transition-transform"
-                >
-                  <X className="w-5 h-5" />
-                  Chưa nhớ
-                </button>
-                <button
-                  type="button"
-                  onClick={handleMastered}
-                  className="py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm active:scale-98 transition-transform"
-                >
-                  <Check className="w-5 h-5" />
-                  Đã thuộc
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="rounded-3xl border border-emerald-500/30 bg-emerald-500/10 p-6 text-center space-y-4">
-              <div className="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto">
-                <Check className="w-6 h-6" />
-              </div>
-              <div className="space-y-1">
-                <h3 className="text-base font-bold text-emerald-800 dark:text-emerald-200">
-                  Tuyệt vời! Bạn đã xong phiên Flashcards này
-                </h3>
-                <p className="text-xs text-emerald-700 dark:text-emerald-300">
-                  Hãy chuyển ngay sang Phòng Luyện Nói để áp dụng các cụm từ vừa học vào câu trả lời!
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleReviewAllAgain}
-                  className="py-2.5 px-3 rounded-xl border border-emerald-600/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold inline-flex items-center justify-center gap-1.5"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Ôn lại cả bộ
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab('practice')}
-                  className="py-2.5 px-3 rounded-xl bg-emerald-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
-                >
-                  <Mic className="w-4 h-4" />
-                  Sang Luyện nói
-                </button>
-              </div>
-            </div>
-          )}
-        </>
-      )}
-
-      {deckMode === 'unmastered' && deckCards.length === 0 && (
-        <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center space-y-2">
-          <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
-            Không còn từ vựng nào chưa thuộc!
-          </p>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Hoặc bạn chưa tạo bài học nào. Hãy tạo bài học ở Lộ trình hoặc bấm "Chưa nhớ" trên các thẻ cần ôn thêm.
-          </p>
-        </div>
-      )}
+      </aside>
     </div>
   );
 };

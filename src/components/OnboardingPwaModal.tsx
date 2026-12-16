@@ -9,7 +9,6 @@ import {
   MoreVertical,
   Share,
   Smartphone,
-  Sparkles,
   Volume2,
   X,
 } from 'lucide-react';
@@ -135,26 +134,25 @@ export const OnboardingPwaModal: React.FC<OnboardingPwaModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs">
-      <div className="w-full max-w-md max-h-[92dvh] flex flex-col bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-6 bg-black/60 backdrop-blur-xs">
+      <div className="w-full md:max-w-xl max-h-[92dvh] md:max-h-[88dvh] flex flex-col bg-white dark:bg-[#171715] rounded-t-2xl md:rounded-2xl shadow-2xl border border-[#E6E3DB] dark:border-[#2A2A27] overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white flex items-start justify-between gap-3 shrink-0">
+        <div className="px-5 py-4 border-b border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] flex items-start justify-between gap-3 shrink-0">
           <div>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider">
-              <Sparkles className="w-3 h-3 text-amber-300" />
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[#D94826] dark:text-[#EF5B3A]">
               Thiết lập nhanh lần đầu
             </span>
-            <h2 className="text-base font-extrabold mt-1">
+            <h2 className="text-base font-bold text-[#141413] dark:text-[#F3F2EC] mt-0.5">
               Cấp quyền & Cài đặt App OPIc AL
             </h2>
-            <p className="text-[11px] text-indigo-100 mt-0.5">
-              Cho phép Micro, Thông báo từng giờ & cài PWA ra màn hình chính để học mượt như app native.
+            <p className="text-[11px] text-[#6B6963] dark:text-[#9B9991] mt-0.5">
+              Cho phép Micro, Thông báo từng giờ & cài PWA ra màn hình chính.
             </p>
           </div>
           <button
             type="button"
             onClick={handleFinish}
-            className="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center shrink-0"
+            className="w-8 h-8 rounded-lg text-[#6B6963] hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-center shrink-0"
             aria-label="Đóng"
           >
             <X className="w-4.5 h-4.5" />

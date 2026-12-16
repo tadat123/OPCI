@@ -1,6 +1,19 @@
 import React from 'react';
-import { CheckCircle2, Clock, Moon, Pause, Settings, Sun, WifiOff } from 'lucide-react';
-import { DayScheduleItem, MainTab, ThemeMode } from '../types';
+import {
+  Award,
+  BookMarked,
+  Calendar,
+  Check,
+  Clock,
+  Layers,
+  Mic,
+  Moon,
+  Pause,
+  Settings,
+  Sun,
+  WifiOff,
+} from 'lucide-react';
+import { DayScheduleItem, MainTab } from '../types';
 
 interface TopBarProps {
   activeDayItem: DayScheduleItem;
@@ -8,17 +21,29 @@ interface TopBarProps {
   hasApiKey: boolean;
   isOnline: boolean;
   resolvedTheme: 'light' | 'dark';
-  themeMode: ThemeMode;
   todayMinutes: number;
   targetMinutes: number;
   isInLesson: boolean;
   isTimerPaused: boolean;
   isIdlePaused: boolean;
+  onSelectTab: (tab: MainTab) => void;
+  onOpenStories: () => void;
   onOpenStudyTimer: () => void;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
   onGoToRoadmap: () => void;
 }
+
+const TABLET_NAV_ITEMS: Array<{
+  id: MainTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'mock', label: 'Thi thử', icon: Award },
+  { id: 'flashcards', label: 'Từ vựng', icon: Layers },
+  { id: 'practice', label: 'Luyện lẻ', icon: Mic },
+  { id: 'roadmap', label: 'Tổng ôn', icon: Calendar },
+];
 
 export const TopBar: React.FC<TopBarProps> = ({
   activeDayItem,
@@ -31,6 +56,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   isInLesson,
   isTimerPaused,
   isIdlePaused,
+  onSelectTab,
+  onOpenStories,
   onOpenStudyTimer,
   onToggleTheme,
   onOpenSettings,
@@ -40,69 +67,102 @@ export const TopBar: React.FC<TopBarProps> = ({
   const paused = isTimerPaused || isIdlePaused;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md pt-safe">
-      <div className="flex items-center justify-between px-3.5 h-14 gap-2">
+    <header className="lg:hidden sticky top-0 z-30 border-b border-[#E6E3DB] dark:border-[#2A2A27] bg-[#F7F6F2]/92 dark:bg-[#0E0E0D]/92 backdrop-blur-md pt-safe">
+      <div className="w-full max-w-4xl mx-auto flex items-center justify-between px-3.5 sm:px-6 h-14 gap-2">
         <button
           type="button"
           onClick={onGoToRoadmap}
-          className="flex items-center gap-2 text-left min-w-0 group"
-          title="Xem lộ trình 24 ngày"
+          className="flex items-center gap-2 text-left min-w-0 flex-1 md:flex-initial group"
+          title="Xem tổng ôn lộ trình"
         >
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white font-extrabold text-xs flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
+          <div className="w-7 h-7 rounded-lg bg-[#141413] dark:bg-[#F3F2EC] text-[#F7F6F2] dark:text-[#141413] font-mono font-bold text-[11px] flex items-center justify-center shrink-0 tracking-tight">
             AL
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                {activeTab === 'mock' ? 'Nước rút AL' : `Ngày ${activeDayItem.day}/24`}
-              </span>
-              <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                • {activeTab === 'mock' ? 'Thi 18/12' : activeDayItem.dateDisplay}
-              </span>
-            </div>
-            <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[140px] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+            <p className="text-[11px] font-semibold text-[#6B6963] dark:text-[#9B9991] leading-none truncate">
+              {activeTab === 'mock'
+                ? 'OPIc Studio · Thi 18/12'
+                : `Ngày ${activeDayItem.day}/24 · ${activeDayItem.dateDisplay}`}
+            </p>
+            <p className="text-xs font-semibold text-[#141413] dark:text-[#F3F2EC] truncate mt-0.5 group-hover:text-[#D94826] dark:group-hover:text-[#EF5B3A] transition-colors">
               {activeTab === 'mock' ? 'Mock Test & Survey' : activeDayItem.title}
             </p>
           </div>
         </button>
 
-        <div className="flex items-center gap-1 shrink-0">
-          {/* 90-Min Study Counter Pill */}
+        {/* Tablet inline navigation (768px - 1023px) */}
+        <nav
+          className="hidden md:flex items-center gap-1 bg-[#ECEAE2]/70 dark:bg-[#171715] p-1 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] shrink-0"
+          aria-label="Điều hướng máy tính bảng"
+        >
+          {TABLET_NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+            const active = activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => onSelectTab(id)}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                  active
+                    ? 'bg-white dark:bg-[#232320] text-[#141413] dark:text-[#F3F2EC] shadow-2xs'
+                    : 'text-[#6B6963] dark:text-[#9B9991] hover:text-[#141413] dark:hover:text-[#F3F2EC]'
+                }`}
+              >
+                <Icon
+                  className={`w-3.5 h-3.5 ${
+                    active ? 'text-[#D94826] dark:text-[#EF5B3A]' : ''
+                  }`}
+                />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenStories}
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] hover:border-[#141413] dark:hover:border-[#F3F2EC] text-xs font-semibold text-[#141413] dark:text-[#F3F2EC] transition-colors"
+            title="Mở 5 Câu chuyện Vạn năng"
+          >
+            <BookMarked className="w-3.5 h-3.5 text-[#D94826] dark:text-[#EF5B3A]" />
+            <span>5 Stories</span>
+          </button>
+
           <button
             type="button"
             onClick={onOpenStudyTimer}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 border transition-colors ${
+            className={`px-2 sm:px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold flex items-center gap-1.5 border transition-colors ${
               goalReached
-                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                ? 'bg-[#15803D]/10 border-[#15803D]/30 text-[#15803D] dark:text-emerald-400'
                 : !isInLesson
-                ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+                ? 'bg-white dark:bg-[#171715] border-[#E6E3DB] dark:border-[#2A2A27] text-[#6B6963] dark:text-[#9B9991]'
                 : paused
-                ? 'bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300'
-                : 'bg-indigo-500/10 border-indigo-500/25 text-indigo-700 dark:text-indigo-300'
+                ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                : 'bg-[#D94826]/10 border-[#D94826]/30 text-[#D94826] dark:text-[#EF5B3A]'
             }`}
             title={
               isInLesson
                 ? 'Đang tính giờ học (Bộ đếm 90 phút/ngày)'
-                : 'Chưa vào bài học — chỉ tính giờ khi vào Flashcards / Luyện nói / Thi thử'
+                : 'Chưa vào bài học — chỉ tính giờ khi vào từ vựng / luyện nói / thi thử'
             }
           >
             {goalReached ? (
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-            ) : !isInLesson ? (
-              <Clock className="w-3.5 h-3.5" />
-            ) : paused ? (
-              <Pause className="w-3.5 h-3.5" />
+              <Check className="w-3 h-3" />
+            ) : isInLesson && paused ? (
+              <Pause className="w-3 h-3" />
             ) : (
-              <Clock className="w-3.5 h-3.5 animate-pulse" />
+              <Clock className="w-3 h-3" />
             )}
-            <span className="font-mono">
+            <span>
               {todayMinutes}/{targetMinutes}p
             </span>
           </button>
 
           {!isOnline && (
             <span
-              className="inline-flex items-center gap-1 px-1.5 py-1 rounded-full text-[11px] font-medium bg-rose-500/10 text-rose-600 dark:text-rose-400"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-[#D94826]"
               title="Đang ngoại tuyến"
             >
               <WifiOff className="w-3.5 h-3.5" />
@@ -112,7 +172,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#6B6963] dark:text-[#9B9991] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
             aria-label="Đổi giao diện Sáng/Tối"
           >
             {resolvedTheme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -121,15 +181,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onOpenSettings}
-            className="relative w-9 h-9 rounded-xl flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="relative w-8 h-8 rounded-lg flex items-center justify-center text-[#6B6963] dark:text-[#9B9991] hover:bg-black/5 dark:hover:bg-white/5 transition-colors"
             aria-label="Cài đặt & Gemini API Key"
           >
-            <Settings className="w-4.5 h-4.5" />
-            <span
-              className={`absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-slate-900 ${
-                hasApiKey ? 'bg-emerald-500' : 'bg-rose-500 animate-pulse'
-              }`}
-            />
+            <Settings className="w-4 h-4" />
+            {!hasApiKey && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D94826]" />
+            )}
           </button>
         </div>
       </div>

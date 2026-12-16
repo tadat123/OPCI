@@ -134,8 +134,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs">
-      <div className="w-full max-w-md max-h-[90dvh] flex flex-col bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-6 bg-black/55 backdrop-blur-xs">
+      <div className="w-full md:max-w-2xl max-h-[92dvh] md:max-h-[88dvh] flex flex-col bg-white dark:bg-[#171715] rounded-t-2xl md:rounded-2xl shadow-2xl border border-[#E6E3DB] dark:border-[#2A2A27] overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
             Cài đặt & Hồ sơ cá nhân

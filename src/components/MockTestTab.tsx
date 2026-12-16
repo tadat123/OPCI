@@ -1,24 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Award,
-  Calendar,
-  CheckCircle2,
+  ArrowRight,
   ChevronDown,
   ChevronRight,
-  ClipboardCheck,
   Clock,
-  Flame,
   Loader2,
   Mic,
   Play,
-  ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
-  Square,
-  Target,
   Volume2,
   XCircle,
-  Zap,
 } from 'lucide-react';
 import {
   DayScheduleItem,
@@ -70,11 +61,11 @@ function getMockPhaseLabel(index: number, type: MockTestSession['type']): string
     if (index <= 6) return 'Survey Combo 2';
     if (index <= 9) return 'Bất ngờ (Non-Survey)';
     if (index <= 12) return `Role Play Q${index + 1}`;
-    return `AL Discussion Q${index + 1}`;
+    return `Discussion Q${index + 1}`;
   }
   if (index <= 3) return 'Survey Combo';
   if (index <= 6) return 'Role Play Q11–13';
-  return 'AL Discussion Q15';
+  return 'Discussion Q15';
 }
 
 function computeCountdownParts(targetIso: string): { days: number; hours: number; passed: boolean } {
@@ -119,7 +110,6 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
   const [examError, setExamError] = useState<string | null>(null);
   const [isEvaSpeaking, setIsEvaSpeaking] = useState(false);
 
-  // Post-test review states
   const [expandedQId, setExpandedQId] = useState<string | null>(null);
   const [gradingQId, setGradingQId] = useState<string | null>(null);
   const [batchGrading, setBatchGrading] = useState(false);
@@ -143,7 +133,6 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
   const isExamInProgress = Boolean(activeSession && !activeSession.completedAt);
   useWakeLock(isExamInProgress || isRecording);
 
-  // Refresh countdown every minute in lobby
   const [countdown, setCountdown] = useState(() => computeCountdownParts(survey.examDateIso));
   useEffect(() => {
     setCountdown(computeCountdownParts(survey.examDateIso));
@@ -153,7 +142,6 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
     return () => window.clearInterval(t);
   }, [survey.examDateIso]);
 
-  // Initialize remaining countdown when entering an active exam
   useEffect(() => {
     if (activeSession && !activeSession.completedAt) {
       setRemainingSec(Math.max(0, activeSession.durationLimitSec - activeSession.elapsedSec));
@@ -163,7 +151,6 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
     }
   }, [activeSession?.id]);
 
-  // Countdown tick during exam
   useEffect(() => {
     if (!activeSession || activeSession.completedAt) return;
     const timer = window.setInterval(() => {
@@ -383,7 +370,7 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
     [sessions]
   );
 
-  // LOBBY VIEW — 2-DAY SPRINT COMMAND CENTER
+  // LOBBY VIEW — EDITORIAL BROADCAST STUDIO
   if (!activeSession) {
     const examDateObj = new Date(survey.examDateIso);
     const examDateDisplay = Number.isNaN(examDateObj.getTime())
@@ -392,295 +379,253 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
     const isSafeStrategy = survey.workStatus === 'none' && survey.studentStatus !== 'yes';
 
     return (
-      <div className="space-y-4 pb-8">
-        {pendingStartDayItem && (
-          <div className="rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-4 space-y-2">
-            <p className="text-xs font-bold text-indigo-700 dark:text-indigo-300">
-              Sẵn sàng cho Ngày {pendingStartDayItem.day}: {pendingStartDayItem.title}
-            </p>
-            <button
-              type="button"
-              disabled={startingType !== null}
-              onClick={() =>
-                void handleStartTest(
-                  pendingStartDayItem.mode === 'mini_mock' ? 'mini' : 'full',
-                  pendingStartDayItem
-                )
-              }
-              className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold flex items-center justify-center gap-2"
-            >
-              {startingType ? (
-                <Loader2 className="w-4.5 h-4.5 animate-spin" />
-              ) : (
-                <Play className="w-4.5 h-4.5" />
-              )}
-              Bắt đầu ngay
-            </button>
-          </div>
-        )}
-
-        {/* Vibrant 2-Day Countdown Hero Card */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white p-5 shadow-xl shadow-indigo-600/25 space-y-4">
-          <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-          <div className="absolute -left-8 -bottom-8 w-28 h-28 rounded-full bg-fuchsia-300/20 blur-2xl pointer-events-none" />
-
-          <div className="relative flex items-start justify-between gap-3">
-            <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-[11px] font-extrabold tracking-wide">
-                <Flame className="w-3.5 h-3.5 text-amber-300" />
-                NƯỚC RÚT FINAL SPRINT • AL
-              </span>
-              <h1 className="text-xl font-black tracking-tight leading-snug">
-                Đấu Trường Thi Thử OPIc
-              </h1>
-              <p className="text-xs text-indigo-100 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5" />
-                Ngày thi: <b>{examDateDisplay}</b> • Đã thi <b>{completedMockCount}</b> đề
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start pb-8">
+        <div className="lg:col-span-7 space-y-5 min-w-0">
+          {pendingStartDayItem && (
+            <div className="rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] p-4 space-y-2.5">
+              <p className="text-xs font-bold text-[#141413] dark:text-[#F3F2EC]">
+                Sẵn sàng cho Ngày {pendingStartDayItem.day}: {pendingStartDayItem.title}
               </p>
+              <button
+                type="button"
+                disabled={startingType !== null}
+                onClick={() =>
+                  void handleStartTest(
+                    pendingStartDayItem.mode === 'mini_mock' ? 'mini' : 'full',
+                    pendingStartDayItem
+                  )
+                }
+                className="w-full py-3 rounded-xl bg-[#141413] dark:bg-[#F3F2EC] text-[#F7F6F2] dark:text-[#141413] text-xs font-bold flex items-center justify-center gap-2"
+              >
+                {startingType ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+                Bắt đầu ngay
+              </button>
             </div>
-
-            <div className="shrink-0 rounded-2xl bg-slate-950/30 backdrop-blur-md px-3.5 py-2.5 text-center border border-white/15">
-              {countdown.passed ? (
-                <p className="text-sm font-black text-emerald-300">Ngày thi!</p>
-              ) : (
-                <>
-                  <p className="text-2xl font-black leading-none">
-                    {countdown.days}d {countdown.hours}h
-                  </p>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-100 mt-1">
-                    còn lại
-                  </p>
-                </>
-              )}
-            </div>
-          </div>
-
-          {startError && (
-            <p className="relative text-xs bg-rose-950/60 border border-rose-300/40 text-rose-100 p-2.5 rounded-xl">
-              {startError}
-            </p>
           )}
 
-          {/* Launch Buttons */}
-          <div className="relative space-y-2.5 pt-1">
-            <button
-              type="button"
-              disabled={startingType !== null}
-              onClick={() => void handleStartTest('full')}
-              className="w-full py-3.5 px-4 rounded-2xl bg-white text-indigo-700 hover:bg-indigo-50 disabled:opacity-60 font-extrabold text-sm flex items-center justify-between shadow-lg shadow-slate-950/20 active:scale-[0.99] transition-all"
-            >
-              <span className="flex items-center gap-2.5 text-left">
-                {startingType === 'full' ? (
-                  <Loader2 className="w-5 h-5 animate-spin text-indigo-600 shrink-0" />
-                ) : (
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-fuchsia-600 text-white flex items-center justify-center shrink-0">
-                    <Sparkles className="w-4.5 h-4.5" />
-                  </div>
-                )}
-                <span>
-                  <span className="block leading-tight">Full Mock Test Chuẩn Thi Thật</span>
-                  <span className="block text-[11px] font-semibold text-indigo-500 mt-0.5">
-                    15 Câu (Intro + 2 Survey + 1 Bất ngờ + RP + Q14–15) • 40p
-                  </span>
-                </span>
-              </span>
-              <ChevronRight className="w-4.5 h-4.5 shrink-0" />
-            </button>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={startingType !== null}
-                onClick={() => void handleStartTest('al_drill')}
-                className="py-3 px-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 disabled:opacity-60 font-extrabold text-xs flex items-center justify-between gap-1.5 shadow-md active:scale-[0.99] transition-all"
-              >
-                <span className="text-left">
-                  <span className="flex items-center gap-1">
-                    {startingType === 'al_drill' ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Zap className="w-3.5 h-3.5" />
-                    )}
-                    Drill Chốt AL
-                  </span>
-                  <span className="block text-[10px] font-bold opacity-80 mt-0.5">
-                    5 Câu Q11–15 • 15p
-                  </span>
-                </span>
-                <ChevronRight className="w-4 h-4 shrink-0" />
-              </button>
-
-              <button
-                type="button"
-                disabled={startingType !== null}
-                onClick={() => void handleStartTest('mini')}
-                className="py-3 px-3 rounded-2xl bg-white/15 hover:bg-white/20 backdrop-blur-xs text-white disabled:opacity-60 font-bold text-xs flex items-center justify-between gap-1.5 border border-white/20 active:scale-[0.99] transition-all"
-              >
-                <span className="text-left">
-                  <span className="flex items-center gap-1">
-                    {startingType === 'mini' ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : (
-                      <Clock className="w-3.5 h-3.5 text-amber-300" />
-                    )}
-                    Mini Mock
-                  </span>
-                  <span className="block text-[10px] text-indigo-100 mt-0.5">
-                    8 Câu • 20 phút
-                  </span>
-                </span>
-                <ChevronRight className="w-4 h-4 shrink-0" />
-              </button>
+          {/* 1. Typographic Sprint Header & Primary Launch */}
+          <section className="rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] p-5 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4 pb-4 border-b border-[#E6E3DB] dark:border-[#2A2A27]">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-widest text-[#D94826] dark:text-[#EF5B3A]">
+                  OPIc AL · Nước rút
+                </p>
+                <h1 className="text-xl font-bold tracking-tight text-[#141413] dark:text-[#F3F2EC] mt-1">
+                  Phòng Thi Thử Chuẩn ACTFL
+                </h1>
+                <p className="text-xs text-[#6B6963] dark:text-[#9B9991] mt-1">
+                  Ngày thi {examDateDisplay} · Đã hoàn thành {completedMockCount} đề
+                </p>
+              </div>
+              <div className="sm:text-right shrink-0 flex sm:block items-baseline gap-2">
+                <p className="font-mono text-2xl font-bold tracking-tight text-[#141413] dark:text-[#F3F2EC] leading-none">
+                  {countdown.passed ? 'Hôm nay' : `${countdown.days}d ${countdown.hours}h`}
+                </p>
+                <p className="text-[10px] uppercase tracking-wider text-[#6B6963] dark:text-[#9B9991] sm:mt-1">
+                  còn lại
+                </p>
+              </div>
             </div>
-          </div>
+
+            {startError && (
+              <p className="text-xs bg-[#D94826]/10 border border-[#D94826]/30 text-[#D94826] dark:text-[#EF5B3A] p-3 rounded-xl">
+                {startError}
+              </p>
+            )}
+
+            {/* Primary CTA */}
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                disabled={startingType !== null}
+                onClick={() => void handleStartTest('full')}
+                className="w-full py-3.5 px-4 rounded-xl bg-[#141413] hover:bg-[#272724] dark:bg-[#F3F2EC] dark:hover:bg-[#E2E0D8] text-[#F7F6F2] dark:text-[#141413] disabled:opacity-50 transition-colors flex items-center justify-between gap-3"
+              >
+                <div className="text-left min-w-0">
+                  <span className="text-sm font-bold block">
+                    {startingType === 'full' ? 'Đang soạn đề 15 câu...' : 'Bắt đầu Full Mock Test (15 câu)'}
+                  </span>
+                  <span className="text-[11px] opacity-75 block mt-0.5 font-mono truncate">
+                    40:00 · Intro + 2 Survey + 1 Bất ngờ + RP + Q14–15
+                  </span>
+                </div>
+                {startingType === 'full' ? (
+                  <Loader2 className="w-4.5 h-4.5 animate-spin shrink-0" />
+                ) : (
+                  <ArrowRight className="w-4.5 h-4.5 shrink-0" />
+                )}
+              </button>
+
+              {/* Secondary Drills */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={startingType !== null}
+                  onClick={() => void handleStartTest('al_drill')}
+                  className="p-3 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] hover:border-[#141413] dark:hover:border-[#F3F2EC] text-left transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#141413] dark:text-[#F3F2EC]">
+                      Drill Chốt AL
+                    </span>
+                    {startingType === 'al_drill' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  </div>
+                  <p className="text-[11px] font-mono text-[#6B6963] dark:text-[#9B9991] mt-1">
+                    5 câu Q11–15 · 15:00
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={startingType !== null}
+                  onClick={() => void handleStartTest('mini')}
+                  className="p-3 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] hover:border-[#141413] dark:hover:border-[#F3F2EC] text-left transition-colors disabled:opacity-50"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#141413] dark:text-[#F3F2EC]">
+                      Mini Mock
+                    </span>
+                    {startingType === 'mini' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  </div>
+                  <p className="text-[11px] font-mono text-[#6B6963] dark:text-[#9B9991] mt-1">
+                    8 câu tổng hợp · 20:00
+                  </p>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          {/* 3. Past Mock Sessions */}
+          <section className="space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B6963] dark:text-[#9B9991]">
+                Lịch sử thi thử ({sessions.length})
+              </h3>
+            </div>
+
+            {sessions.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#D6D3C9] dark:border-[#2A2A27] p-5 text-center">
+                <p className="text-xs text-[#6B6963] dark:text-[#9B9991]">
+                  Chưa có bài thi thử nào. Bấm <b>Bắt đầu Full Mock Test</b> để vào phòng thi mô phỏng.
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] divide-y divide-[#E6E3DB] dark:divide-[#2A2A27] overflow-hidden">
+                {sessions.map((s) => {
+                  const answeredCount = s.questions.filter((q) => Boolean(s.answers[q.id]?.audioKey)).length;
+                  const gradedList = s.questions
+                    .map((q) => s.answers[q.id]?.feedback?.estimated_level)
+                    .filter((lvl): lvl is EstimatedLevel => Boolean(lvl));
+                  const avgBand =
+                    gradedList.length > 0
+                      ? scoreToLevel(
+                          gradedList.reduce((acc, l) => acc + LEVEL_SCORE_ORDER[l], 0) /
+                            gradedList.length
+                        )
+                      : null;
+
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => onSelectSessionId(s.id)}
+                      className="w-full text-left p-3.5 flex items-center justify-between gap-3 hover:bg-[#F7F6F2] dark:hover:bg-white/[0.03] transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xs font-bold text-[#141413] dark:text-[#F3F2EC]">
+                            {s.type === 'full'
+                              ? 'Full Mock · 15 câu'
+                              : s.type === 'al_drill'
+                              ? 'Drill Q11–15 · 5 câu'
+                              : 'Mini Mock · 8 câu'}
+                          </span>
+                          {avgBand && (
+                            <span
+                              className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold ${getLevelBadgeClasses(
+                                avgBand
+                              )}`}
+                            >
+                              {avgBand}
+                            </span>
+                          )}
+                          <span className="text-[11px] text-[#6B6963] dark:text-[#9B9991]">
+                            {s.completedAt ? 'Đã nộp' : 'Đang dở'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-mono text-[#6B6963] dark:text-[#9B9991] mt-1">
+                          {new Date(s.createdAt).toLocaleDateString('vi-VN')} · Thu {answeredCount}/
+                          {s.questions.length} · Chấm {gradedList.length}
+                        </p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-[#6B6963] shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         </div>
 
-        {/* Active ACTFL OPIc Background Survey Card */}
-        <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 text-[10px] font-extrabold uppercase tracking-wider">
-                  <ClipboardCheck className="w-3 h-3" />
-                  Background Survey thật
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 text-[10px] font-extrabold">
-                  Level {survey.selfAssessmentLevel}
-                </span>
+        {/* 2. Background Survey Card (Sticky Sidebar on Desktop) */}
+        <aside className="lg:col-span-5 lg:sticky lg:top-8 min-w-0">
+          <section className="rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] p-4 sm:p-5 space-y-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6963] dark:text-[#9B9991]">
+                  Background Survey · Level {survey.selfAssessmentLevel}
+                </p>
+                <h2 className="text-sm font-bold text-[#141413] dark:text-[#F3F2EC] mt-0.5">
+                  {isSafeStrategy
+                    ? 'Chiến thuật An toàn (Né Công việc & Học tập)'
+                    : 'Hồ sơ Survey tùy chỉnh'}
+                </h2>
               </div>
-              <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                {isSafeStrategy ? (
-                  <>
-                    <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
-                    Chiến thuật An toàn (Né Công việc & Học tập)
-                  </>
-                ) : (
-                  'Hồ sơ Survey Tùy chỉnh (Có Công việc/Học tập)'
-                )}
-              </h2>
-            </div>
 
-            <button
-              type="button"
-              onClick={onOpenSurvey}
-              className="shrink-0 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 text-xs font-bold inline-flex items-center gap-1"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              Chỉnh Survey
-            </button>
-          </div>
-
-          <div className="flex flex-wrap gap-1.5">
-            {survey.selectedTopics.slice(0, 8).map((id) => {
-              const item = ALL_SURVEY_TOPICS_MAP[id];
-              if (!item) return null;
-              return (
-                <span
-                  key={id}
-                  className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-300"
-                >
-                  {item.icon} {item.label_vi}
-                </span>
-              );
-            })}
-            {survey.selectedTopics.length > 8 && (
               <button
                 type="button"
                 onClick={onOpenSurvey}
-                className="px-2 py-0.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold"
+                className="shrink-0 px-3 py-1.5 rounded-lg border border-[#E6E3DB] dark:border-[#2A2A27] hover:border-[#141413] dark:hover:border-[#F3F2EC] text-xs font-semibold text-[#141413] dark:text-[#F3F2EC] inline-flex items-center gap-1.5 transition-colors"
               >
-                +{survey.selectedTopics.length - 8} mục nữa
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                Chỉnh sửa
               </button>
-            )}
-          </div>
-
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-            Đề 15 câu mô phỏng thuật toán OPIc: <b>Q2–Q7</b> hỏi theo các mục bạn tích, <b>Q8–Q10</b> tung 1 cụm bất ngờ ngoài Survey, <b>Q11–13</b> Role Play, <b>Q14–15</b> chốt band AL.
-          </p>
-        </div>
-
-        {/* Past Mock Sessions */}
-        <section className="space-y-2.5">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 px-1">
-            Lịch sử bài thi thử ({sessions.length})
-          </h3>
-          {sessions.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 p-5 text-center space-y-1">
-              <Award className="w-8 h-8 text-indigo-400 mx-auto" />
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                Chưa có bài thi thử nào
-              </p>
-              <p className="text-[11px] text-slate-500">
-                Hãy bấm <b>Full Mock Test</b> hoặc <b>Drill Chốt AL</b> phía trên để làm quen áp lực phòng thi ngay!
-              </p>
             </div>
-          ) : (
-            <div className="space-y-2">
-              {sessions.map((s) => {
-                const answeredCount = s.questions.filter((q) => Boolean(s.answers[q.id]?.audioKey)).length;
-                const gradedList = s.questions
-                  .map((q) => s.answers[q.id]?.feedback?.estimated_level)
-                  .filter((lvl): lvl is EstimatedLevel => Boolean(lvl));
-                const avgBand =
-                  gradedList.length > 0
-                    ? scoreToLevel(
-                        gradedList.reduce((acc, l) => acc + LEVEL_SCORE_ORDER[l], 0) /
-                          gradedList.length
-                      )
-                    : null;
 
+            <div className="flex flex-wrap gap-1.5">
+              {survey.selectedTopics.slice(0, 10).map((id) => {
+                const item = ALL_SURVEY_TOPICS_MAP[id];
+                if (!item) return null;
                 return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => onSelectSessionId(s.id)}
-                    className="w-full text-left p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 hover:border-indigo-500 transition-all shadow-2xs"
+                  <span
+                    key={id}
+                    className="px-2 py-0.5 rounded-md bg-[#F7F6F2] dark:bg-[#232320] text-[11px] font-medium text-[#141413] dark:text-[#E5E3DB]"
                   >
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
-                          {s.type === 'full'
-                            ? 'Full Mock (15 Qs)'
-                            : s.type === 'al_drill'
-                            ? 'Drill Chốt AL (5 Qs)'
-                            : 'Mini Mock (8 Qs)'}
-                        </span>
-                        {avgBand && (
-                          <span
-                            className={`text-[10px] px-2 py-0.5 rounded-md font-extrabold ${getLevelBadgeClasses(
-                              avgBand
-                            )}`}
-                          >
-                            TB: {avgBand}
-                          </span>
-                        )}
-                        <span
-                          className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                            s.completedAt
-                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                              : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                          }`}
-                        >
-                          {s.completedAt ? 'Đã nộp' : 'Đang dở'}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        {new Date(s.createdAt).toLocaleString('vi-VN')} • Đã thu {answeredCount}/
-                        {s.questions.length} • Đã chấm {gradedList.length}
-                      </p>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
-                  </button>
+                    {item.label_vi}
+                  </span>
                 );
               })}
+              {survey.selectedTopics.length > 10 && (
+                <button
+                  type="button"
+                  onClick={onOpenSurvey}
+                  className="px-2 py-0.5 rounded-md border border-[#E6E3DB] dark:border-[#2A2A27] text-[11px] font-semibold text-[#6B6963] dark:text-[#9B9991]"
+                >
+                  +{survey.selectedTopics.length - 10} mục khác
+                </button>
+              )}
             </div>
-          )}
-        </section>
+
+            <p className="text-[11px] text-[#6B6963] dark:text-[#9B9991] leading-relaxed">
+              Q2–Q7 hỏi trong {survey.selectedTopics.length} mục đã chọn · Q8–Q10 chủ đề bất ngờ ngoài Survey · Q11–13 Role Play · Q14–15 Discussion AL.
+            </p>
+          </section>
+        </aside>
       </div>
     );
   }
 
-  // ACTIVE EXAM VIEW
+  // ACTIVE EXAM VIEW — VOICE MEMOS / REAL OPIC BOOTH
   if (!activeSession.completedAt && currentQuestion) {
     const speakSec = isRecording ? elapsedSec : currentAnswer?.durationSec || 0;
     const speakTimer = getSmartTimerStatus(speakSec);
@@ -689,186 +634,188 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
     const phaseLabel = getMockPhaseLabel(currentQIdx, activeSession.type);
 
     return (
-      <div className="space-y-3.5 pb-8">
-        {/* Exam Top Dark Stage Header */}
-        <div className="rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-4 shadow-lg flex items-center justify-between gap-2">
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
-              {activeSession.type === 'full'
-                ? 'FULL MOCK • LEVEL ' + survey.selfAssessmentLevel
-                : activeSession.type === 'al_drill'
-                ? 'AL DECIDER DRILL'
-                : 'MINI MOCK'}
-            </span>
-            <p className="text-sm font-extrabold mt-0.5">
-              Câu {currentQIdx + 1}/{activeSession.questions.length}{' '}
-              <span className="text-xs font-semibold text-indigo-200">• {phaseLabel}</span>
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span
-              className={`px-3 py-1.5 rounded-xl font-mono font-bold text-sm flex items-center gap-1.5 ${
-                remainingSec < 300 ? 'bg-rose-600 animate-pulse' : 'bg-white/12'
-              }`}
-            >
-              <Clock className="w-4 h-4 text-amber-300" />
-              {formatTimeMMSS(remainingSec)}
-            </span>
-            <button
-              type="button"
-              onClick={() => void handleFinishExam()}
-              className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold"
-            >
-              Nộp bài
-            </button>
-          </div>
-        </div>
-
-        {/* Interactive Question Strip */}
-        <div className="flex gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-0.5">
-          {activeSession.questions.map((q, idx) => {
-            const done = Boolean(activeSession.answers[q.id]?.audioKey);
-            const active = idx === currentQIdx;
-            return (
-              <button
-                key={q.id}
-                type="button"
-                disabled={isRecording}
-                onClick={() => {
-                  stopSpeaking();
-                  setIsEvaSpeaking(false);
-                  setCurrentQIdx(idx);
-                }}
-                className={`shrink-0 w-8 h-8 rounded-xl text-xs font-extrabold flex items-center justify-center border transition-all ${
-                  active
-                    ? 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-400/50 scale-105'
-                    : done
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                    : 'bg-white dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800'
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start pb-8">
+        {/* Minimal Studio Header */}
+        <div className="lg:col-span-12 rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] p-3.5 sm:p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B6963] dark:text-[#9B9991]">
+                {phaseLabel}
+              </p>
+              <p className="text-sm font-bold text-[#141413] dark:text-[#F3F2EC] font-mono">
+                Câu {String(currentQIdx + 1).padStart(2, '0')} /{' '}
+                {String(activeSession.questions.length).padStart(2, '0')}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`px-2.5 py-1 rounded-lg font-mono font-bold text-xs flex items-center gap-1.5 border ${
+                  remainingSec < 300
+                    ? 'border-[#D94826] bg-[#D94826]/10 text-[#D94826]'
+                    : 'border-[#E6E3DB] dark:border-[#2A2A27] text-[#141413] dark:text-[#F3F2EC]'
                 }`}
               >
-                {idx + 1}
+                <Clock className="w-3.5 h-3.5" />
+                {formatTimeMMSS(remainingSec)}
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleFinishExam()}
+                className="px-3 py-1.5 rounded-lg bg-[#141413] dark:bg-[#F3F2EC] text-[#F7F6F2] dark:text-[#141413] text-xs font-bold"
+              >
+                Nộp bài
               </button>
-            );
-          })}
-        </div>
-
-        {/* Examiner Eva Live Equalizer Stage */}
-        <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-center space-y-4 shadow-sm">
-          <div className="relative w-20 h-20 mx-auto flex items-center justify-center">
-            {isEvaSpeaking && (
-              <div className="absolute inset-0 rounded-full bg-indigo-500/25 animate-ping" />
-            )}
-            <div
-              className={`relative w-18 h-18 rounded-full bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white font-black text-xl flex items-center justify-center shadow-lg transition-transform ${
-                isEvaSpeaking ? 'scale-105' : ''
-              }`}
-            >
-              Eva
             </div>
           </div>
 
-          {/* Animated Audio Equalizer Bars */}
-          <div className="h-7 flex items-center justify-center gap-1.5">
-            {[0.1, 0.25, 0.4, 0.15, 0.35, 0.2, 0.45].map((delay, idx) => (
-              <span
-                key={idx}
-                className={`w-1.5 rounded-full transition-all ${
-                  isEvaSpeaking
-                    ? 'h-6 bg-indigo-500 eva-bar'
-                    : 'h-2 bg-slate-200 dark:bg-slate-800'
-                }`}
-                style={isEvaSpeaking ? { animationDelay: `${delay}s` } : undefined}
-              />
-            ))}
+          {/* Slim 15-Segment Progress Track */}
+          <div className="flex gap-1">
+            {activeSession.questions.map((q, idx) => {
+              const done = Boolean(activeSession.answers[q.id]?.audioKey);
+              const active = idx === currentQIdx;
+              return (
+                <button
+                  key={q.id}
+                  type="button"
+                  disabled={isRecording}
+                  onClick={() => {
+                    stopSpeaking();
+                    setIsEvaSpeaking(false);
+                    setCurrentQIdx(idx);
+                  }}
+                  aria-label={`Câu ${idx + 1}`}
+                  className={`h-1.5 flex-1 rounded-full transition-all ${
+                    active
+                      ? 'bg-[#D94826] dark:bg-[#EF5B3A]'
+                      : done
+                      ? 'bg-[#15803D] dark:bg-emerald-500'
+                      : 'bg-[#E6E3DB] dark:bg-[#2A2A27]'
+                  }`}
+                />
+              );
+            })}
           </div>
-
-          <div className="space-y-1">
-            <span className="inline-block px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[11px] font-extrabold uppercase tracking-wider">
-              {currentQuestion.category}
-            </span>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {isEvaSpeaking
-                ? 'Eva đang đọc câu hỏi — Hãy tập trung nghe ý chính!'
-                : 'Đề bài được ẩn như phòng thi thật. Bạn có tối đa 2 lượt nghe.'}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            disabled={playsRemaining <= 0 || isRecording}
-            onClick={handlePlayQuestionAudio}
-            className="w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:from-slate-300 disabled:to-slate-300 dark:disabled:from-slate-800 dark:disabled:to-slate-800 disabled:text-slate-500 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
-          >
-            <Volume2 className="w-5 h-5" />
-            {playsRemaining > 0
-              ? `Nghe Eva đọc câu hỏi (Còn ${playsRemaining}/2 lượt)`
-              : 'Đã hết 2 lượt nghe câu hỏi này'}
-          </button>
         </div>
 
-        {/* Speaking Recorder with Sweet-Spot Meter */}
-        <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-sm text-center">
-          <div className="space-y-2">
-            <p className={`text-4xl font-mono font-black ${speakTimer.ringClass}`}>
+        {/* Examiner Eva Playback Module */}
+        <div className="lg:col-span-5 space-y-4 min-w-0">
+          <div className="rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-full bg-[#141413] dark:bg-[#F3F2EC] text-[#F7F6F2] dark:text-[#141413] text-xs font-bold flex items-center justify-center shrink-0">
+                  Eva
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#141413] dark:text-[#F3F2EC] truncate">
+                    Examiner Eva · {currentQuestion.category}
+                  </p>
+                  <p className="text-[11px] text-[#6B6963] dark:text-[#9B9991] truncate">
+                    {isEvaSpeaking ? 'Đang phát câu hỏi...' : 'Đề bài được ẩn như phòng thi thật'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Minimal Monochrome Waveform */}
+              <div className="h-6 flex items-center gap-1 shrink-0">
+                {[0.1, 0.25, 0.4, 0.15, 0.35, 0.2, 0.3].map((delay, idx) => (
+                  <span
+                    key={idx}
+                    className={`w-0.5 rounded-full transition-all ${
+                      isEvaSpeaking
+                        ? 'h-5 bg-[#D94826] dark:bg-[#EF5B3A] eva-bar'
+                        : 'h-1.5 bg-[#D6D3C9] dark:bg-[#3A3A36]'
+                    }`}
+                    style={isEvaSpeaking ? { animationDelay: `${delay}s` } : undefined}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={playsRemaining <= 0 || isRecording}
+              onClick={handlePlayQuestionAudio}
+              className="w-full py-2.5 px-4 rounded-xl border border-[#141413] dark:border-[#F3F2EC] hover:bg-[#141413] hover:text-[#F7F6F2] dark:hover:bg-[#F3F2EC] dark:hover:text-[#141413] disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-current text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+            >
+              <Volume2 className="w-4 h-4" />
+              {playsRemaining > 0
+                ? `Nghe câu hỏi (Còn ${playsRemaining}/2 lượt)`
+                : 'Đã hết 2 lượt nghe'}
+            </button>
+
+            <div className="hidden lg:block pt-3 border-t border-[#E6E3DB] dark:border-[#2A2A27] text-[11px] text-[#6B6963] dark:text-[#9B9991] space-y-1">
+              <p className="font-semibold text-[#141413] dark:text-[#F3F2EC]">
+                Quy tắc phòng thi OPIc chuẩn:
+              </p>
+              <p>• Tối đa 2 lượt nghe câu hỏi cho mỗi câu.</p>
+              <p>• Trả lời trong vùng 01:15 – 01:45 để giữ nhịp AL.</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Hardware Broadcast Record Console */}
+        <div className="lg:col-span-7 min-w-0 rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] p-5 sm:p-6 space-y-5 text-center">
+          <div className="space-y-1.5">
+            <p className="text-4xl font-mono font-bold tracking-tight text-[#141413] dark:text-[#F3F2EC]">
               {formatTimeMMSS(speakSec)}
             </p>
-            <span
-              className={`inline-block px-3 py-1 rounded-full text-[11px] font-bold border ${speakTimer.badgeClass}`}
-            >
-              {isRecording || hasRecordedCurrent ? speakTimer.label : 'Mục tiêu AL: 1:15 – 1:45'}
-            </span>
+            <p className="text-xs font-semibold text-[#6B6963] dark:text-[#9B9991]">
+              {isRecording || hasRecordedCurrent ? speakTimer.label : 'Mục tiêu AL: 01:15 – 01:45'}
+            </p>
 
-            {/* Visual 1:15 - 1:45 Sweet Spot Bar */}
-            <div className="pt-1 space-y-1">
-              <div className="relative h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+            {/* Sweet-Spot Track */}
+            <div className="pt-2 space-y-1">
+              <div className="relative h-1.5 rounded-full bg-[#E6E3DB] dark:bg-[#2A2A27] overflow-hidden">
                 <div
-                  className="absolute top-0 bottom-0 bg-emerald-500/20"
+                  className="absolute top-0 bottom-0 bg-[#15803D]/25"
                   style={{ left: '62.5%', width: '25%' }}
                 />
                 <div
                   className={`h-full rounded-full transition-all duration-300 ${
                     speakTimer.zone === 'long'
-                      ? 'bg-rose-500'
+                      ? 'bg-[#D94826]'
                       : speakTimer.zone === 'sweet' || speakTimer.zone === 'wrap'
-                      ? 'bg-emerald-500'
-                      : 'bg-amber-500'
+                      ? 'bg-[#15803D]'
+                      : 'bg-[#141413] dark:bg-[#F3F2EC]'
                   }`}
                   style={{ width: `${sweetProgressPct}%` }}
                 />
               </div>
-              <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+              <div className="flex justify-between text-[10px] text-[#6B6963] font-mono">
                 <span>0:00</span>
-                <span>1:15 (AL)</span>
+                <span>1:15</span>
                 <span>1:45</span>
                 <span>2:00</span>
               </div>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => void handleToggleRecordExam()}
-            className={`w-full py-3.5 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition-all active:scale-98 ${
-              isRecording
-                ? 'bg-gradient-to-r from-rose-600 to-pink-600 text-white animate-pulse shadow-rose-500/25'
-                : 'bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white shadow-indigo-500/25'
-            }`}
-          >
-            {isRecording ? (
-              <>
-                <Square className="w-4.5 h-4.5 fill-current" />
-                Dừng & Lưu câu trả lời
-              </>
-            ) : (
-              <>
-                <Mic className="w-4.5 h-4.5" />
-                {hasRecordedCurrent ? 'Ghi âm lại câu này' : 'Bắt đầu trả lời'}
-              </>
-            )}
-          </button>
+          {/* Iconic Circular Hardware Record / Stop Button */}
+          <div className="flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleToggleRecordExam()}
+              aria-label={isRecording ? 'Dừng ghi âm' : 'Bắt đầu ghi âm'}
+              className="w-18 h-18 rounded-full border-2 border-[#141413] dark:border-[#F3F2EC] p-1.5 flex items-center justify-center transition-transform active:scale-95"
+            >
+              {isRecording ? (
+                <span className="w-7 h-7 rounded-md bg-[#D94826] dark:bg-[#EF5B3A]" />
+              ) : (
+                <span className="w-full h-full rounded-full bg-[#D94826] dark:bg-[#EF5B3A] flex items-center justify-center text-white">
+                  <Mic className="w-6 h-6" />
+                </span>
+              )}
+            </button>
+            <span className="text-xs font-semibold text-[#6B6963] dark:text-[#9B9991]">
+              {isRecording
+                ? 'Đang thu âm · Chạm để dừng & lưu'
+                : hasRecordedCurrent
+                ? 'Chạm để ghi âm lại câu này'
+                : 'Chạm để bắt đầu trả lời'}
+            </span>
+          </div>
 
-          {recError && <p className="text-xs text-rose-500">{recError}</p>}
+          {recError && <p className="text-xs text-[#D94826]">{recError}</p>}
 
           {isRecording && (
             <div className="text-left">
@@ -881,15 +828,14 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
           )}
 
           {hasRecordedCurrent && !isRecording && (
-            <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="w-4 h-4" />
-              Đã lưu audio câu {currentQIdx + 1} ({formatTimeMMSS(currentAnswer?.durationSec || 0)})
-            </div>
+            <p className="text-xs font-semibold text-[#15803D] dark:text-emerald-400">
+              Đã lưu câu {currentQIdx + 1} ({formatTimeMMSS(currentAnswer?.durationSec || 0)})
+            </p>
           )}
         </div>
 
         {/* Navigation Footer */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="lg:col-span-12 grid grid-cols-2 gap-2.5 lg:max-w-md lg:ml-auto lg:w-full">
           <button
             type="button"
             disabled={currentQIdx === 0 || isRecording}
@@ -898,7 +844,7 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
               setIsEvaSpeaking(false);
               setCurrentQIdx((i) => Math.max(0, i - 1));
             }}
-            className="py-3 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold disabled:opacity-40"
+            className="py-3 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] text-xs font-bold disabled:opacity-35"
           >
             ← Câu trước
           </button>
@@ -912,7 +858,7 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
                 setIsEvaSpeaking(false);
                 setCurrentQIdx((i) => Math.min(activeSession.questions.length - 1, i + 1));
               }}
-              className="py-3 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-bold disabled:opacity-40"
+              className="py-3 rounded-xl bg-[#141413] dark:bg-[#F3F2EC] text-[#F7F6F2] dark:text-[#141413] text-xs font-bold disabled:opacity-35"
             >
               Câu tiếp theo →
             </button>
@@ -921,7 +867,7 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
               type="button"
               disabled={isRecording}
               onClick={() => void handleFinishExam()}
-              className="py-3 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+              className="py-3 rounded-xl bg-[#15803D] text-white text-xs font-bold"
             >
               Hoàn tất & Nộp bài
             </button>
@@ -955,42 +901,43 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
   const ihCount = gradedFeedbacks.filter((f) => f.estimated_level === 'IH').length;
 
   return (
-    <div className="space-y-4 pb-8">
+    <div className="max-w-4xl mx-auto space-y-4 pb-8">
       <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={() => onSelectSessionId(null)}
-          className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+          className="text-xs font-bold text-[#141413] dark:text-[#F3F2EC] hover:underline"
         >
-          ← Quay lại Đấu trường Thi thử
+          ← Quay lại phòng thi thử
         </button>
-        <span className="text-[11px] text-slate-400">
+        <span className="text-[11px] font-mono text-[#6B6963]">
           {new Date(activeSession.createdAt).toLocaleDateString('vi-VN')}
         </span>
       </div>
 
-      {/* Summary & Overall Band Scorecard */}
-      <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-sm">
+      {/* Editorial Scorecard */}
+      <div className="rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] p-4 space-y-3.5">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h3 className="text-base font-extrabold">
-              Kết quả{' '}
+            <h3 className="text-base font-bold text-[#141413] dark:text-[#F3F2EC]">
               {activeSession.type === 'full'
-                ? 'Full Mock (15 Qs)'
+                ? 'Kết quả Full Mock (15 câu)'
                 : activeSession.type === 'al_drill'
-                ? 'Drill Chốt AL (5 Qs)'
-                : 'Mini Mock (8 Qs)'}
+                ? 'Kết quả Drill Q11–15 (5 câu)'
+                : 'Kết quả Mini Mock (8 câu)'}
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Đã trả lời: <b>{answeredCount}/{activeSession.questions.length}</b> câu • Thời gian:{' '}
-              <b>{formatTimeMMSS(activeSession.elapsedSec)}</b>
+            <p className="text-xs font-mono text-[#6B6963] dark:text-[#9B9991] mt-0.5">
+              Đã thu {answeredCount}/{activeSession.questions.length} · Thời gian{' '}
+              {formatTimeMMSS(activeSession.elapsedSec)}
             </p>
           </div>
           {overallBand && (
             <div className="text-right shrink-0">
-              <span className="text-[10px] font-bold uppercase text-slate-400 block">Band ước tính</span>
+              <span className="text-[10px] uppercase tracking-wider text-[#6B6963] block">
+                Band ước tính
+              </span>
               <span
-                className={`inline-block mt-0.5 px-3 py-1 rounded-xl text-sm font-black ${getLevelBadgeClasses(
+                className={`inline-block mt-0.5 px-2.5 py-1 rounded-lg font-mono text-sm font-bold ${getLevelBadgeClasses(
                   overallBand
                 )}`}
               >
@@ -1001,20 +948,20 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
         </div>
 
         {gradedFeedbacks.length > 0 && (
-          <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-            <div className="rounded-xl bg-emerald-500/10 p-2">
-              <p className="text-sm font-black text-emerald-600 dark:text-emerald-400">{alCount}</p>
-              <p className="text-[10px] text-slate-500">Câu đạt AL</p>
+          <div className="grid grid-cols-3 gap-2 pt-1 text-center font-mono">
+            <div className="rounded-xl bg-[#F7F6F2] dark:bg-[#232320] p-2">
+              <p className="text-sm font-bold text-[#15803D] dark:text-emerald-400">{alCount}</p>
+              <p className="text-[10px] font-sans text-[#6B6963]">Đạt AL</p>
             </div>
-            <div className="rounded-xl bg-indigo-500/10 p-2">
-              <p className="text-sm font-black text-indigo-600 dark:text-indigo-400">{ihCount}</p>
-              <p className="text-[10px] text-slate-500">Câu mức IH</p>
+            <div className="rounded-xl bg-[#F7F6F2] dark:bg-[#232320] p-2">
+              <p className="text-sm font-bold text-[#141413] dark:text-[#F3F2EC]">{ihCount}</p>
+              <p className="text-[10px] font-sans text-[#6B6963]">Mức IH</p>
             </div>
-            <div className="rounded-xl bg-amber-500/10 p-2">
-              <p className="text-sm font-black text-amber-600 dark:text-amber-400">
+            <div className="rounded-xl bg-[#F7F6F2] dark:bg-[#232320] p-2">
+              <p className="text-sm font-bold text-[#D94826]">
                 {gradedFeedbacks.length - alCount - ihCount}
               </p>
-              <p className="text-[10px] text-slate-500">Câu dưới IH</p>
+              <p className="text-[10px] font-sans text-[#6B6963]">Dưới IH</p>
             </div>
           </div>
         )}
@@ -1025,7 +972,7 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
               type="button"
               disabled={batchGrading || gradingQId !== null}
               onClick={() => void handleBatchGradeAll()}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-60"
+              className="flex-1 py-2.5 px-3 rounded-xl bg-[#141413] dark:bg-[#F3F2EC] text-[#F7F6F2] dark:text-[#141413] text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
             >
               {batchGrading ? (
                 <>
@@ -1033,10 +980,7 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
                   Đang chấm {batchProgress?.current}/{batchProgress?.total}...
                 </>
               ) : (
-                <>
-                  <Target className="w-4 h-4" />
-                  Chấm toàn bộ {ungradedAnsweredCount} câu đã thu
-                </>
+                `Chấm toàn bộ ${ungradedAnsweredCount} câu đã thu`
               )}
             </button>
             {batchGrading && (
@@ -1045,7 +989,7 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
                 onClick={() => {
                   batchCancelRef.current = true;
                 }}
-                className="px-3 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-bold"
+                className="px-3 py-2.5 rounded-xl bg-[#D94826] text-white text-xs font-bold"
               >
                 Dừng
               </button>
@@ -1054,72 +998,67 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
         )}
 
         {examError && (
-          <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-500/10 p-2.5 rounded-xl">
-            {examError}
-          </p>
+          <p className="text-xs text-[#D94826] bg-[#D94826]/10 p-2.5 rounded-xl">{examError}</p>
         )}
       </div>
 
       {/* Per-Question Review List */}
-      <div className="space-y-2.5">
+      <div className="rounded-2xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] divide-y divide-[#E6E3DB] dark:divide-[#2A2A27] overflow-hidden">
         {activeSession.questions.map((q, idx) => {
           const ans = activeSession.answers[q.id];
           const isExpanded = expandedQId === q.id;
           const isThisGrading = gradingQId === q.id;
 
           return (
-            <div
-              key={q.id}
-              className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden"
-            >
+            <div key={q.id}>
               <button
                 type="button"
                 onClick={() => setExpandedQId(isExpanded ? null : q.id)}
-                className="w-full p-3.5 text-left flex items-center justify-between gap-2"
+                className="w-full p-3.5 text-left flex items-center justify-between gap-2 hover:bg-[#F7F6F2]/60 dark:hover:bg-white/[0.02]"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-extrabold text-indigo-600 dark:text-indigo-400">
+                    <span className="text-xs font-mono font-bold text-[#141413] dark:text-[#F3F2EC]">
                       Q{idx + 1}
                     </span>
-                    <span className="text-[11px] font-semibold text-slate-500">{q.category}</span>
+                    <span className="text-[11px] text-[#6B6963]">{q.category}</span>
                     {ans?.feedback ? (
                       <span
-                        className={`px-1.5 py-0.2 rounded text-[10px] font-extrabold ${getLevelBadgeClasses(
+                        className={`px-1.5 py-0.2 rounded text-[10px] font-mono font-bold ${getLevelBadgeClasses(
                           ans.feedback.estimated_level
                         )}`}
                       >
                         {ans.feedback.estimated_level}
                       </span>
                     ) : ans?.audioKey ? (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">
+                      <span className="text-[10px] font-mono text-[#6B6963]">
                         {formatTimeMMSS(ans.durationSec)}
                       </span>
                     ) : (
-                      <span className="text-[10px] text-rose-500 inline-flex items-center gap-0.5">
+                      <span className="text-[10px] text-[#D94826] inline-flex items-center gap-0.5">
                         <XCircle className="w-3 h-3" /> Bỏ trống
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 truncate mt-1">
+                  <p className="text-xs text-[#6B6963] dark:text-[#9B9991] truncate mt-1">
                     {q.prompt}
                   </p>
                 </div>
                 {isExpanded ? (
-                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                  <ChevronDown className="w-4 h-4 text-[#6B6963] shrink-0" />
                 ) : (
-                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-[#6B6963] shrink-0" />
                 )}
               </button>
 
               {isExpanded && (
-                <div className="px-3.5 pb-4 pt-1 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs leading-relaxed text-slate-800 dark:text-slate-200 flex items-start justify-between gap-2">
+                <div className="px-3.5 pb-4 pt-2 border-t border-[#E6E3DB] dark:border-[#2A2A27] space-y-3 bg-[#F7F6F2]/50 dark:bg-black/20">
+                  <div className="p-3 rounded-xl bg-white dark:bg-[#171715] border border-[#E6E3DB] dark:border-[#2A2A27] text-xs leading-relaxed text-[#141413] dark:text-[#F3F2EC] flex items-start justify-between gap-2">
                     <span>{q.prompt}</span>
                     <button
                       type="button"
                       onClick={() => speakText(q.prompt, { rate: ttsRate, voiceURI: ttsVoiceURI })}
-                      className="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0"
+                      className="w-8 h-8 rounded-lg border border-[#E6E3DB] dark:border-[#2A2A27] flex items-center justify-center shrink-0"
                     >
                       <Volume2 className="w-4 h-4" />
                     </button>
@@ -1136,7 +1075,7 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
                           type="button"
                           disabled={isThisGrading || batchGrading}
                           onClick={() => void handleGradeOne(q.id)}
-                          className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-1.5"
+                          className="w-full py-2.5 rounded-xl bg-[#141413] dark:bg-[#F3F2EC] text-[#F7F6F2] dark:text-[#141413] disabled:opacity-50 text-xs font-bold flex items-center justify-center gap-1.5"
                         >
                           {isThisGrading ? (
                             <>
@@ -1144,10 +1083,7 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
                               Đang chấm câu {idx + 1}...
                             </>
                           ) : (
-                            <>
-                              <Sparkles className="w-4 h-4" />
-                              Chấm câu này (Gemini)
-                            </>
+                            `Chấm điểm câu ${idx + 1} (Gemini)`
                           )}
                         </button>
                       )}
@@ -1160,7 +1096,7 @@ export const MockTestTab: React.FC<MockTestTabProps> = ({
                       )}
                     </>
                   ) : (
-                    <p className="text-xs text-slate-400">Không có bản thu cho câu hỏi này.</p>
+                    <p className="text-xs text-[#6B6963]">Không có bản thu cho câu hỏi này.</p>
                   )}
                 </div>
               )}

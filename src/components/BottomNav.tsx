@@ -7,47 +7,47 @@ interface BottomNavProps {
   onSelectTab: (tab: MainTab) => void;
 }
 
-const NAV_ITEMS: Array<{ id: MainTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'mock', label: 'Thi thử AL', icon: Award },
-  { id: 'flashcards', label: '89+ Từ vựng', icon: Layers },
+const NAV_ITEMS: Array<{
+  id: MainTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'mock', label: 'Thi thử', icon: Award },
+  { id: 'flashcards', label: 'Từ vựng', icon: Layers },
   { id: 'practice', label: 'Luyện lẻ', icon: Mic },
   { id: 'roadmap', label: 'Tổng ôn', icon: Calendar },
 ];
 
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) => {
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-30 pointer-events-none">
-      <div className="max-w-md mx-auto pointer-events-auto border-t border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl shadow-[0_-8px_30px_rgba(15,23,42,0.08)] pb-safe">
-        <div className="grid grid-cols-4 h-16">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
-            const active = activeTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => onSelectTab(id)}
-                className={`flex flex-col items-center justify-center gap-1 transition-all ${
-                  active
-                    ? 'text-indigo-600 dark:text-indigo-400 scale-[1.03]'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                }`}
-              >
-                <div
-                  className={`px-3.5 py-1 rounded-full transition-all ${
-                    active
-                      ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/30'
-                      : ''
-                  }`}
-                >
-                  <Icon className="w-4.5 h-4.5" />
-                </div>
-                <span className={`text-[11px] leading-none ${active ? 'font-extrabold' : 'font-medium'}`}>
-                  {label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+    <nav
+      className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#E6E3DB] dark:border-[#2A2A27] bg-[#F7F6F2]/95 dark:bg-[#0E0E0D]/95 backdrop-blur-md pb-safe"
+      aria-label="Điều hướng di động"
+    >
+      <div className="w-full grid grid-cols-4 h-15">
+        {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => onSelectTab(id)}
+              className={`relative flex flex-col items-center justify-center gap-1 transition-colors ${
+                active
+                  ? 'text-[#141413] dark:text-[#F3F2EC]'
+                  : 'text-[#6B6963] dark:text-[#8E8B82] hover:text-[#141413] dark:hover:text-[#F3F2EC]'
+              }`}
+            >
+              <Icon className="w-[18px] h-[18px]" />
+              <span className={`text-[11px] leading-none ${active ? 'font-bold' : 'font-medium'}`}>
+                {label}
+              </span>
+              {active && (
+                <span className="absolute bottom-1 w-1 h-1 rounded-full bg-[#D94826] dark:bg-[#EF5B3A]" />
+              )}
+            </button>
+          );
+        })}
       </div>
     </nav>
   );

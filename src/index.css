@@ -45,3 +45,31 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Examiner Eva Live Equalizer & Vibrant Sprint Motion */
+@keyframes evaWave {
+  0%, 100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.eva-bar {
+  transform-origin: center;
+  animation: evaWave 0.8s ease-in-out infinite;
+}
+
+@keyframes softFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.animate-soft-float {
+  animation: softFloat 3s ease-in-out infinite;
+}

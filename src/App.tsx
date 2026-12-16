@@ -7,6 +7,7 @@ import {
   Flashcard,
   MainTab,
   MockTestSession,
+  OpicSurveyConfig,
   QuestionWork,
   UniversalStory,
 } from './types';
@@ -21,6 +22,7 @@ import {
   loadLessons,
   loadMasteredCardIds,
   loadMockSessions,
+  loadOpicSurvey,
   loadQuestionWork,
   loadSettings,
   loadStarredCardIds,
@@ -34,6 +36,7 @@ import {
   saveLessons,
   saveMasteredCardIds,
   saveMockSessions,
+  saveOpicSurvey,
   saveQuestionWork,
   saveSettings,
   saveStarredCardIds,
@@ -48,6 +51,7 @@ import { BottomNav } from './components/BottomNav';
 import { SettingsModal } from './components/SettingsModal';
 import { StudyTimerModal } from './components/StudyTimerModal';
 import { OnboardingPwaModal } from './components/OnboardingPwaModal';
+import { OpicSurveyModal } from './components/OpicSurveyModal';
 import { UniversalStoriesDrawer } from './components/UniversalStoriesDrawer';
 import { RoadmapTab } from './components/RoadmapTab';
 import { FlashcardsTab } from './components/FlashcardsTab';
@@ -57,7 +61,7 @@ import { MockTestTab } from './components/MockTestTab';
 export function App() {
   const defaultToday = useMemo(() => getTodayDayNumber(SCHEDULE_24_DAYS), []);
 
-  const [activeTab, setActiveTab] = useState<MainTab>('roadmap');
+  const [activeTab, setActiveTab] = useState<MainTab>('mock');
   const [activeDay, setActiveDay] = useState<number>(() => loadActiveDay(defaultToday));
   const [apiKey, setApiKey] = useState<string>(() => loadApiKey());
   const [settings, setSettings] = useState<AppSettings>(() => loadSettings());
@@ -78,12 +82,14 @@ export function App() {
     loadUniversalStories()
   );
   const [mockSessions, setMockSessions] = useState<MockTestSession[]>(() => loadMockSessions());
+  const [opicSurvey, setOpicSurvey] = useState<OpicSurveyConfig>(() => loadOpicSurvey());
 
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [studyModalOpen, setStudyModalOpen] = useState(false);
+  const [surveyOpen, setSurveyOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => !loadHasOnboarded());
   const [storiesOpen, setStoriesOpen] = useState(false);
   const [isGeneratingDay, setIsGeneratingDay] = useState<number | null>(null);
@@ -127,7 +133,7 @@ export function App() {
     activeMockSessionId,
   ]);
 
-  const hasBlockingModal = settingsOpen || onboardingOpen || studyModalOpen;
+  const hasBlockingModal = settingsOpen || onboardingOpen || studyModalOpen || surveyOpen;
   const isInLesson = !hasBlockingModal && isInStudyView;
 
   const studyTimer = useStudyTimer({
@@ -319,6 +325,7 @@ export function App() {
     setQuestionWork(loadQuestionWork());
     setUniversalStories(loadUniversalStories());
     setMockSessions(loadMockSessions());
+    setOpicSurvey(loadOpicSurvey());
     studyTimer.reloadStudyFromStorage();
   };
 
@@ -333,6 +340,7 @@ export function App() {
       <div className="w-full max-w-md min-h-dvh bg-slate-50 dark:bg-slate-950 sm:border-x sm:border-slate-200 dark:sm:border-slate-800 flex flex-col relative">
         <TopBar
           activeDayItem={activeDayItem}
+          activeTab={activeTab}
           hasApiKey={Boolean(apiKey)}
           isOnline={isOnline}
           resolvedTheme={resolvedTheme}
@@ -445,6 +453,7 @@ export function App() {
               sessions={mockSessions}
               activeMockSessionId={activeMockSessionId}
               pendingStartDayItem={pendingMockDayItem}
+              survey={opicSurvey}
               apiKey={apiKey}
               persona={settings.persona}
               ttsRate={settings.ttsRate}
@@ -453,6 +462,7 @@ export function App() {
               onSelectSessionId={setActiveMockSessionId}
               onClearPendingDay={() => setPendingMockDayItem(null)}
               onCompleteDay={handleCompleteDay}
+              onOpenSurvey={() => setSurveyOpen(true)}
             />
           )}
         </main>
@@ -521,6 +531,16 @@ export function App() {
           onResetToday={studyTimer.resetToday}
           onUpdateSettings={studyTimer.updateTrackerSettings}
           onSendTestNotification={studyTimer.sendTestReminder}
+        />
+
+        <OpicSurveyModal
+          isOpen={surveyOpen}
+          survey={opicSurvey}
+          onClose={() => setSurveyOpen(false)}
+          onSave={(next) => {
+            setOpicSurvey(next);
+            saveOpicSurvey(next);
+          }}
         />
       </div>
     </div>

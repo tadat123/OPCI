@@ -1,6 +1,6 @@
 import { DayScheduleItem } from '../types';
 
-export const EXAM_DATE_ISO = '2026-12-21T08:00:00+07:00';
+export const EXAM_DATE_ISO = '2026-12-18T08:00:00+07:00';
 
 export const PHASE_INFO: Record<1 | 2 | 3 | 4, { title: string; badge: string; colorClass: string }> = {
   1: {

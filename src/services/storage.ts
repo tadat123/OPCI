@@ -3,11 +3,13 @@ import {
   DailyLesson,
   Flashcard,
   MockTestSession,
+  OpicSurveyConfig,
   QuestionWork,
   StudyTrackerSettings,
   UniversalStory,
 } from '../types';
 import { DEFAULT_UNIVERSAL_STORIES } from '../data/connectors';
+import { DEFAULT_SAFE_SURVEY_CONFIG } from '../data/opicSurvey';
 
 const KEYS = {
   API_KEY: 'opic_al_v1_api_key',
@@ -26,6 +28,7 @@ const KEYS = {
   ONBOARDED: 'opic_al_v1_onboarded',
   CUSTOM_FLASHCARDS: 'opic_al_v1_custom_flashcards',
   DEFAULT_CARD_EXAMPLES: 'opic_al_v1_default_card_examples',
+  OPIC_SURVEY: 'opic_al_v1_survey_config',
 } as const;
 
 export const DEFAULT_STUDY_TRACKER_SETTINGS: StudyTrackerSettings = {
@@ -235,6 +238,22 @@ export function saveDefaultCardExtraExamples(map: Record<string, string[]>): voi
   writeJson(KEYS.DEFAULT_CARD_EXAMPLES, map);
 }
 
+export function loadOpicSurvey(): OpicSurveyConfig {
+  const stored = readJson<Partial<OpicSurveyConfig>>(KEYS.OPIC_SURVEY, {});
+  return {
+    ...DEFAULT_SAFE_SURVEY_CONFIG,
+    ...stored,
+    selectedTopics:
+      Array.isArray(stored.selectedTopics) && stored.selectedTopics.length > 0
+        ? stored.selectedTopics
+        : DEFAULT_SAFE_SURVEY_CONFIG.selectedTopics,
+  };
+}
+
+export function saveOpicSurvey(survey: OpicSurveyConfig): void {
+  writeJson(KEYS.OPIC_SURVEY, survey);
+}
+
 export interface BackupPayload {
   version: 1;
   exportedAt: string;
@@ -250,6 +269,7 @@ export interface BackupPayload {
   studyTrackerSettings?: StudyTrackerSettings;
   customFlashcards?: Flashcard[];
   defaultCardExtraExamples?: Record<string, string[]>;
+  opicSurvey?: OpicSurveyConfig;
 }
 
 export function exportBackupJson(): string {
@@ -268,6 +288,7 @@ export function exportBackupJson(): string {
     studyTrackerSettings: loadStudyTrackerSettings(),
     customFlashcards: loadCustomFlashcards(),
     defaultCardExtraExamples: loadDefaultCardExtraExamples(),
+    opicSurvey: loadOpicSurvey(),
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -291,6 +312,7 @@ export function importBackupJson(raw: string): BackupPayload {
   }
   if (Array.isArray(parsed.customFlashcards)) saveCustomFlashcards(parsed.customFlashcards);
   if (parsed.defaultCardExtraExamples) saveDefaultCardExtraExamples(parsed.defaultCardExtraExamples);
+  if (parsed.opicSurvey) saveOpicSurvey({ ...DEFAULT_SAFE_SURVEY_CONFIG, ...parsed.opicSurvey });
 
   return {
     version: 1,
@@ -307,5 +329,6 @@ export function importBackupJson(raw: string): BackupPayload {
     studyTrackerSettings: loadStudyTrackerSettings(),
     customFlashcards: loadCustomFlashcards(),
     defaultCardExtraExamples: loadDefaultCardExtraExamples(),
+    opicSurvey: loadOpicSurvey(),
   };
 }

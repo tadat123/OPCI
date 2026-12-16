@@ -4,12 +4,14 @@ import {
   DayScheduleItem,
   ExaminerFeedback,
   Flashcard,
+  OpicSurveyConfig,
   PracticeQuestion,
   UserPersona,
 } from '../types';
 import { blobToBase64 } from './audioDb';
 import { loadSettings } from './storage';
 import { getDefaultFlashcardsForDay } from '../data/defaultFlashcards';
+import { formatSurveyForGeminiPrompt } from '../data/opicSurvey';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
 
@@ -491,34 +493,48 @@ Evaluate the attached audio strictly according to OPIc AL standards.`;
 
 export async function generateMockTestQuestions(
   apiKey: string,
-  mode: 'mini' | 'full',
+  mode: 'mini' | 'full' | 'al_drill',
   persona: UserPersona,
+  survey?: OpicSurveyConfig,
   focusTopicHint?: string
 ): Promise<PracticeQuestion[]> {
   const cleanKey = ensureOnlineAndKey(apiKey);
   try {
     const ai = createGeminiClient(cleanKey);
+
     const structurePrompt =
       mode === 'full'
-        ? `Generate an authentic 15-question OPIc Advanced Low Mock Test following this exact order:
-- Q1: Self Intro (Background survey warm-up)
-- Q2-Q4: Combo 1 (3 questions on a daily life/living topic: Description, Past vs Present or Routine, Memorable/Problem)
-- Q5-Q7: Combo 2 (3 questions on an entertainment/leisure/hobby topic: Description, Childhood/First Time, Unexpected Problem)
-- Q8-Q10: Combo 3 (3 questions on travel/nature/utilities/technology: Description, Past vs Present, Memorable Experience)
-- Q11-Q13: Role Play Triad (Q11 ask 3-4 questions; Q12 handle complication & propose 2-3 solutions; Q13 past real incident)
-- Q14-Q15: Discussion Pair (Q14 societal trend/comparison; Q15 abstract challenge/policy impact)`
-        : `Generate an 8-question Phase 2 Mini Mock Test (Park, Weather, Trips, Hotel, Food/Restaurants, Shopping):
+        ? `Generate an authentic 15-question ACTFL OPIc Level ${survey?.selfAssessmentLevel ?? 5} Mock Test following the EXACT real OPIc flow:
+- Q1 (Self Intro): Examiner Eva warm greeting ("Let's start the interview now. Tell me something about yourself and what you usually do in your daily life.").
+- Q2–Q4 (Combo 1 — Selected Survey Topic A): Pick ONE topic from the candidate's Survey (or Housing/Living). Generate 3 linked questions: Q2 Description, Q3 Past vs Present or Routine, Q4 Memorable experience or unexpected problem.
+- Q5–Q7 (Combo 2 — Selected Survey Topic B): Pick a DIFFERENT topic from the candidate's Survey. Generate 3 linked questions: Q5 Description/Preference, Q6 Childhood / First Time experience, Q7 Memorable / Unexpected twist.
+- Q8–Q10 (Combo 3 — UNEXPECTED NON-SURVEY Everyday Topic): Just like the real OPIc algorithm, throw a surprise everyday topic NOT listed in their ticked hobbies (e.g., Furniture/Home Appliances, Weather/Seasons, Transportation, Banks/Cashless Payments, Public Holidays/Festivals, Recycling/Environment, or Smartphones/Internet). Generate 3 linked questions: Description -> Past vs Present -> Memorable problem.
+- Q11–Q13 (Role Play Triad — Everyday Service/Social Scenario): Q11 ask 3–4 polite questions to get info; Q12 unexpected complication where candidate must apologize/explain and propose 2–3 concrete alternatives; Q13 ask about a real past incident dealing with a similar problem.
+- Q14–Q15 (AL Gatekeeper Discussion Pair): Q14 compare societal/generational trends or shifts related to Combo 3 or modern lifestyle; Q15 analyze a broader social/public issue, pros & cons, or systemic challenge (MUST require impersonal societal perspective, NOT personal stories).`
+        : mode === 'al_drill'
+        ? `Generate a focused 5-question AL Gatekeeper Drill (the exact 5 questions that decide IH vs AL):
+- Q1 (Role Play Q11): Everyday customer/friend call requiring 3–4 clear questions (e.g., hotel, furniture/appliance, event tickets, or restaurant reservation).
+- Q2 (Role Play Q12): Sudden complication in that same scenario requiring apology/explanation and 2–3 concrete solutions.
+- Q3 (Role Play Q13): Real past personal experience handling a similar unexpected problem.
+- Q4 (Discussion Q14): Societal comparison / how things have changed over the past 10–15 years in your country.
+- Q5 (Discussion Q15): Abstract public/social issue or double-edged impact requiring impersonal analysis.`
+        : `Generate an 8-question Mini Mock Test tailored to the candidate's OPIc Background Survey:
 - Q1: Self Intro
-- Q2-Q4: 1 Topic Combo (3 questions: Description, Past vs Present / First Time, Memorable/Problem)
-- Q5-Q7: 1 Role Play Triad (Q11, Q12, Q13)
-- Q8: 1 Unexpected Problem / Discussion-style comparison question`;
+- Q2–Q4: 1 Survey Topic Combo (Description, Past vs Present / First Time, Memorable/Problem)
+- Q5–Q7: 1 Role Play Triad (Q11, Q12, Q13)
+- Q8: 1 AL Discussion Q15 societal question`;
+
+    const contextBlock = survey
+      ? formatSurveyForGeminiPrompt(survey)
+      : formatPersonaContext(persona);
 
     const response = await ai.models.generateContent({
       model: resolveModel(),
       contents: `${structurePrompt}
-${formatPersonaContext(persona)}
+
+${contextBlock}
 ${focusTopicHint ? `Focus hint: ${focusTopicHint}` : ''}
-Write natural Examiner Eva audio-style prompts (2-4 sentences each). Give ids "mock-q-1", "mock-q-2", etc.`,
+Write natural Examiner Eva audio-style prompts (2-4 sentences each, conversational spoken American English). Give ids "mock-q-1", "mock-q-2", etc.`,
       config: {
         responseMimeType: 'application/json',
         responseSchema: MOCK_QUESTIONS_SCHEMA,

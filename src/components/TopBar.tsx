@@ -1,9 +1,10 @@
 import React from 'react';
 import { CheckCircle2, Clock, Moon, Pause, Settings, Sun, WifiOff } from 'lucide-react';
-import { DayScheduleItem, ThemeMode } from '../types';
+import { DayScheduleItem, MainTab, ThemeMode } from '../types';
 
 interface TopBarProps {
   activeDayItem: DayScheduleItem;
+  activeTab: MainTab;
   hasApiKey: boolean;
   isOnline: boolean;
   resolvedTheme: 'light' | 'dark';
@@ -21,6 +22,7 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({
   activeDayItem,
+  activeTab,
   hasApiKey,
   isOnline,
   resolvedTheme,
@@ -46,20 +48,20 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="flex items-center gap-2 text-left min-w-0 group"
           title="Xem lộ trình 24 ngày"
         >
-          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-extrabold text-xs flex items-center justify-center shadow-sm shrink-0">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white font-extrabold text-xs flex items-center justify-center shadow-md shadow-indigo-500/25 shrink-0">
             AL
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                Ngày {activeDayItem.day}/24
+                {activeTab === 'mock' ? 'Nước rút AL' : `Ngày ${activeDayItem.day}/24`}
               </span>
               <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                • {activeDayItem.dateDisplay}
+                • {activeTab === 'mock' ? 'Thi 18/12' : activeDayItem.dateDisplay}
               </span>
             </div>
             <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate max-w-[140px] group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
-              {activeDayItem.title}
+              {activeTab === 'mock' ? 'Mock Test & Survey' : activeDayItem.title}
             </p>
           </div>
         </button>

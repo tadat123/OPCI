@@ -147,7 +147,7 @@ export interface MockTestAnswer {
 
 export interface MockTestSession {
   id: string;
-  type: 'mini' | 'full';
+  type: 'mini' | 'full' | 'al_drill';
   linkedDay?: number;
   createdAt: string;
   completedAt?: string;
@@ -155,6 +155,19 @@ export interface MockTestSession {
   elapsedSec: number;
   questions: PracticeQuestion[];
   answers: Record<string, MockTestAnswer>;
+}
+
+export type OpicWorkStatus = 'none' | 'business' | 'freelance' | 'educator';
+export type OpicStudentStatus = 'no_over5y' | 'no_recent' | 'yes';
+export type OpicLivingStatus = 'alone_house_apt' | 'family_house_apt' | 'roommates';
+
+export interface OpicSurveyConfig {
+  workStatus: OpicWorkStatus;
+  studentStatus: OpicStudentStatus;
+  livingStatus: OpicLivingStatus;
+  selectedTopics: string[];
+  selfAssessmentLevel: 3 | 4 | 5 | 6;
+  examDateIso: string;
 }
 
 export type MainTab = 'roadmap' | 'flashcards' | 'practice' | 'mock';

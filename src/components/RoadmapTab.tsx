@@ -113,7 +113,7 @@ export const RoadmapTab: React.FC<RoadmapTabProps> = ({
               MỤC TIÊU: OPIc ADVANCED LOW (AL)
             </span>
             <h1 className="text-lg font-extrabold mt-1.5 leading-snug">
-              24-Day Sprint • Thi ngày 21/12/2026
+              24-Day Sprint • Thi ngày 18/12/2026
             </h1>
           </div>
           <div className="text-right shrink-0 bg-white/15 rounded-2xl px-3 py-2 backdrop-blur-xs">

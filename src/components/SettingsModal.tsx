@@ -203,10 +203,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               />
               <datalist id="gemini-model-suggestions">
                 <option value="gemini-flash-latest" />
+                <option value="gemini-flash-lite-latest" />
+                <option value="gemini-3.1-flash-lite" />
+                <option value="gemini-3.7-flash" />
                 <option value="gemini-3.8-flash" />
                 <option value="gemini-pro-latest" />
-                <option value="gemini-3.1-flash-lite" />
               </datalist>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Nếu model chính gặp lỗi 503 quá tải, ứng dụng tự động thử lại và chuyển sang{' '}
+                <code className="font-mono">gemini-flash-lite-latest</code> /{' '}
+                <code className="font-mono">gemini-3.1-flash-lite</code>.
+              </p>
             </div>
 
             <div className="flex items-center justify-between gap-2">

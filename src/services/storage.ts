@@ -77,10 +77,12 @@ function writeJson<T>(key: string, value: T): void {
 
 export function loadApiKey(): string {
   try {
-    return localStorage.getItem(KEYS.API_KEY) || '';
+    const stored = (localStorage.getItem(KEYS.API_KEY) || '').trim();
+    if (stored) return stored;
   } catch {
-    return '';
+    // ignore storage errors
   }
+  return (import.meta.env.VITE_GEMINI_API_KEY || '').trim();
 }
 
 export function saveApiKey(key: string): void {

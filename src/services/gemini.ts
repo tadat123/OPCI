@@ -15,6 +15,16 @@ import { formatSurveyForGeminiPrompt } from '../data/opicSurvey';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
 
+export const FALLBACK_GEMINI_MODELS = [
+  'gemini-flash-latest',
+  'gemini-flash-lite-latest',
+  'gemini-3.1-flash-lite',
+  'gemini-3.7-flash',
+] as const;
+
+type GenerateContentParams = Parameters<GoogleGenAI['models']['generateContent']>[0];
+type GenerateContentResult = Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>;
+
 function resolveModel(explicitModel?: string): string {
   const raw = (explicitModel ?? loadSettings().modelName ?? DEFAULT_GEMINI_MODEL).trim();
   const clean = raw.replace(/^models\//, '');
@@ -26,6 +36,102 @@ function createGeminiClient(apiKey: string): GoogleGenAI {
     apiKey,
     apiVersion: 'v1beta',
   });
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getErrorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function isAuthError(err: unknown): boolean {
+  const lower = getErrorMessage(err).toLowerCase();
+  return (
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid') ||
+    lower.includes('401') ||
+    lower.includes('403')
+  );
+}
+
+function isThinkingConfigError(err: unknown): boolean {
+  const lower = getErrorMessage(err).toLowerCase();
+  return (
+    lower.includes('400') &&
+    (lower.includes('thinking') || lower.includes('budget') || lower.includes('invalid_argument'))
+  );
+}
+
+function isRetryableOrFallbackError(err: unknown): boolean {
+  const lower = getErrorMessage(err).toLowerCase();
+  return (
+    lower.includes('503') ||
+    lower.includes('unavailable') ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded') ||
+    lower.includes('429') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('quota') ||
+    lower.includes('500') ||
+    lower.includes('502') ||
+    lower.includes('504') ||
+    lower.includes('deadline_exceeded') ||
+    lower.includes('404') ||
+    lower.includes('not_found') ||
+    lower.includes('no longer available')
+  );
+}
+
+async function generateWithRetryAndFallback(
+  ai: GoogleGenAI,
+  primaryModel: string,
+  buildParams: (model: string, allowThinkingConfig: boolean) => GenerateContentParams
+): Promise<GenerateContentResult> {
+  const modelQueue = [
+    primaryModel,
+    ...FALLBACK_GEMINI_MODELS.filter((m) => m !== primaryModel),
+  ];
+
+  let lastError: unknown;
+
+  for (let mIdx = 0; mIdx < modelQueue.length; mIdx++) {
+    const model = modelQueue[mIdx];
+    const maxAttempts = mIdx === 0 ? 2 : 1;
+    let allowThinking = !model.toLowerCase().includes('lite');
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await ai.models.generateContent(buildParams(model, allowThinking));
+      } catch (err) {
+        lastError = err;
+
+        if (isAuthError(err)) {
+          throw err;
+        }
+
+        if (allowThinking && isThinkingConfigError(err)) {
+          allowThinking = false;
+          try {
+            return await ai.models.generateContent(buildParams(model, false));
+          } catch (retryErr) {
+            lastError = retryErr;
+            if (isAuthError(retryErr)) throw retryErr;
+            if (!isRetryableOrFallbackError(retryErr)) throw retryErr;
+          }
+        } else if (!isRetryableOrFallbackError(err)) {
+          throw err;
+        }
+
+        if (attempt < maxAttempts) {
+          await sleep(1200);
+        }
+      }
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('Không thể gọi Gemini API.');
 }
 
 function ensureOnlineAndKey(apiKey: string): string {
@@ -46,11 +152,14 @@ function formatGeminiError(err: unknown): Error {
   if (lower.includes('api_key_invalid') || lower.includes('api key not valid') || lower.includes('401') || lower.includes('403')) {
     return new Error('Gemini API Key không hợp lệ hoặc đã hết quyền. Vui lòng kiểm tra lại trong Cài đặt.');
   }
+  if (lower.includes('503') || lower.includes('unavailable') || lower.includes('high demand') || lower.includes('overloaded')) {
+    return new Error('Máy chủ Gemini đang quá tải tạm thời (503) trên cả các model dự phòng. Vui lòng thử lại sau 15–30 giây.');
+  }
   if (lower.includes('429') || lower.includes('quota') || lower.includes('resource_exhausted')) {
     return new Error('Gemini API đang quá tải hoặc hết quota miễn phí (429). Vui lòng đợi 30–60 giây rồi thử lại.');
   }
   if (lower.includes('404') || lower.includes('not_found') || lower.includes('no longer available')) {
-    return new Error(`Model Gemini không khả dụng hoặc không tìm thấy (404). Hãy đổi tên Model trong Cài đặt (gợi ý: gemini-3.8-flash). Chi tiết: ${msg}`);
+    return new Error(`Model Gemini không khả dụng hoặc không tìm thấy (404). Hãy đổi tên Model trong Cài đặt (gợi ý: gemini-flash-latest). Chi tiết: ${msg}`);
   }
   if (lower.includes('network') || lower.includes('fetch') || lower.includes('failed to fetch')) {
     return new Error('Không thể kết nối máy chủ Gemini. Hãy kiểm tra kết nối Wi-Fi / 4G.');
@@ -226,13 +335,11 @@ export async function testGeminiConnection(apiKey: string, modelName?: string): 
   const cleanKey = ensureOnlineAndKey(apiKey);
   try {
     const ai = createGeminiClient(cleanKey);
-    const response = await ai.models.generateContent({
-      model: resolveModel(modelName),
+    const response = await generateWithRetryAndFallback(ai, resolveModel(modelName), (model, allowThinking) => ({
+      model,
       contents: 'Reply with OK.',
-      config: {
-        thinkingConfig: { thinkingBudget: 0 },
-      },
-    });
+      ...(allowThinking ? { config: { thinkingConfig: { thinkingBudget: 0 } } } : {}),
+    }));
     return Boolean(response.text && response.text.trim().length > 0);
   } catch (err) {
     throw formatGeminiError(err);
@@ -274,17 +381,17 @@ ${existingDefaultTerms.length > 0 ? `- Do NOT duplicate these built-in default c
 - For Discussion Q14-15: prompt must address societal trends, comparisons, or systemic issues (requiring impersonal/analytical AL speech, NOT personal diaries).
 - Give every flashcard and question a unique string id (e.g. "d${dayItem.day}-fc-1", "d${dayItem.day}-q-1").`;
 
-    const response = await ai.models.generateContent({
-      model: resolveModel(),
+    const response = await generateWithRetryAndFallback(ai, resolveModel(), (model, allowThinking) => ({
+      model,
       contents: `Generate the complete JSON lesson for Day ${dayItem.day}: ${dayItem.title}.`,
       config: {
         systemInstruction,
         responseMimeType: 'application/json',
         responseSchema: DAILY_LESSON_SCHEMA,
         temperature: 0.7,
-        thinkingConfig: { thinkingBudget: 0 },
+        ...(allowThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
-    });
+    }));
 
     const raw = response.text ?? '';
     const parsed = JSON.parse(raw) as { flashcards: Flashcard[]; questions: PracticeQuestion[] };
@@ -315,8 +422,8 @@ export async function generateExtraExample(
   try {
     const ai = createGeminiClient(cleanKey);
     const existing = [card.example, ...(card.extraExamples || [])].join(' | ');
-    const response = await ai.models.generateContent({
-      model: resolveModel(),
+    const response = await generateWithRetryAndFallback(ai, resolveModel(), (model, allowThinking) => ({
+      model,
       contents: `Give ONE fresh, natural, spoken American English OPIc AL sentence using the expression "${card.term}" (${card.type}).
 ${formatPersonaContext(persona)}
 Do NOT repeat these existing sentences: ${existing}.
@@ -329,9 +436,9 @@ Return strictly valid JSON: { "example": "string" }`,
           required: ['example'],
         },
         temperature: 0.85,
-        thinkingConfig: { thinkingBudget: 0 },
+        ...(allowThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
-    });
+    }));
 
     const parsed = JSON.parse(response.text ?? '{}') as { example?: string };
     if (!parsed.example) {
@@ -393,17 +500,17 @@ Rules:
 - Every item must have syllable-dotted US IPA, concise Vietnamese meaning, and 1 natural OPIc AL spoken sentence tailored to the candidate's persona.
 ${avoidTerms.length > 0 ? `- Do NOT repeat any of these existing terms: ${avoidTerms.slice(0, 80).join(', ')}.` : ''}`;
 
-    const response = await ai.models.generateContent({
-      model: resolveModel(),
+    const response = await generateWithRetryAndFallback(ai, resolveModel(), (model, allowThinking) => ({
+      model,
       contents: `Create 15 OPIc AL phrases similar in style for writing about: "${topicOrIdea.trim()}".`,
       config: {
         systemInstruction,
         responseMimeType: 'application/json',
         responseSchema: SIMILAR_VOCAB_SCHEMA,
         temperature: 0.75,
-        thinkingConfig: { thinkingBudget: 0 },
+        ...(allowThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
-    });
+    }));
 
     const parsed = JSON.parse(response.text ?? '{}') as { flashcards?: Flashcard[] };
     const ts = Date.now();
@@ -459,8 +566,8 @@ Target Pinned Connectors: ${params.pinnedConnectors.length > 0 ? params.pinnedCo
 
 Evaluate the attached audio strictly according to OPIc AL standards.`;
 
-    const response = await ai.models.generateContent({
-      model: resolveModel(),
+    const response = await generateWithRetryAndFallback(ai, resolveModel(), (model, allowThinking) => ({
+      model,
       contents: [
         {
           role: 'user',
@@ -480,9 +587,9 @@ Evaluate the attached audio strictly according to OPIc AL standards.`;
         responseMimeType: 'application/json',
         responseSchema: EXAMINER_FEEDBACK_SCHEMA,
         temperature: 0.2,
-        thinkingConfig: { thinkingBudget: 512 },
+        ...(allowThinking ? { thinkingConfig: { thinkingBudget: 512 } } : {}),
       },
-    });
+    }));
 
     const raw = response.text ?? '';
     return JSON.parse(raw) as ExaminerFeedback;
@@ -528,8 +635,8 @@ export async function generateMockTestQuestions(
       ? formatSurveyForGeminiPrompt(survey)
       : formatPersonaContext(persona);
 
-    const response = await ai.models.generateContent({
-      model: resolveModel(),
+    const response = await generateWithRetryAndFallback(ai, resolveModel(), (model, allowThinking) => ({
+      model,
       contents: `${structurePrompt}
 
 ${contextBlock}
@@ -539,9 +646,9 @@ Write natural Examiner Eva audio-style prompts (2-4 sentences each, conversation
         responseMimeType: 'application/json',
         responseSchema: MOCK_QUESTIONS_SCHEMA,
         temperature: 0.75,
-        thinkingConfig: { thinkingBudget: 0 },
+        ...(allowThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
-    });
+    }));
 
     const parsed = JSON.parse(response.text ?? '{}') as { questions?: PracticeQuestion[] };
     const questions = parsed.questions || [];

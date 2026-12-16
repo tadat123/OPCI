@@ -4,6 +4,7 @@ import {
   AppSettings,
   DailyLesson,
   DayScheduleItem,
+  Flashcard,
   MainTab,
   MockTestSession,
   QuestionWork,
@@ -14,6 +15,8 @@ import {
   loadActiveDay,
   loadApiKey,
   loadCompletedDays,
+  loadCustomFlashcards,
+  loadDefaultCardExtraExamples,
   loadHasOnboarded,
   loadLessons,
   loadMasteredCardIds,
@@ -25,6 +28,8 @@ import {
   saveActiveDay,
   saveApiKey,
   saveCompletedDays,
+  saveCustomFlashcards,
+  saveDefaultCardExtraExamples,
   saveHasOnboarded,
   saveLessons,
   saveMasteredCardIds,
@@ -60,6 +65,12 @@ export function App() {
   const [completedDays, setCompletedDays] = useState<number[]>(() => loadCompletedDays());
   const [masteredCardIds, setMasteredCardIds] = useState<string[]>(() => loadMasteredCardIds());
   const [starredCardIds, setStarredCardIds] = useState<string[]>(() => loadStarredCardIds());
+  const [customFlashcards, setCustomFlashcards] = useState<Flashcard[]>(() =>
+    loadCustomFlashcards()
+  );
+  const [defaultExtraExamples, setDefaultExtraExamples] = useState<Record<string, string[]>>(() =>
+    loadDefaultCardExtraExamples()
+  );
   const [questionWork, setQuestionWork] = useState<Record<string, QuestionWork>>(() =>
     loadQuestionWork()
   );
@@ -90,11 +101,7 @@ export function App() {
   const isInStudyView = useMemo(() => {
     if (storiesOpen) return true;
     if (activeTab === 'flashcards') {
-      const hasTodayCards = Boolean(lessons[activeDay]?.flashcards.length);
-      const hasAnyUnmastered = Object.values(lessons).some((l) =>
-        l.flashcards.some((fc) => !masteredCardIds.includes(fc.id))
-      );
-      return hasTodayCards || hasAnyUnmastered;
+      return true;
     }
     if (activeTab === 'practice') {
       const hasTodayQuestions = Boolean(lessons[activeDay]?.questions.length);
@@ -226,6 +233,31 @@ export function App() {
   };
 
   const handleAddExtraExample = (day: number, cardId: string, example: string) => {
+    if (day === 0) {
+      const isCustom = customFlashcards.some((c) => c.id === cardId);
+      if (isCustom) {
+        setCustomFlashcards((prev) => {
+          const next = prev.map((fc) =>
+            fc.id === cardId
+              ? { ...fc, extraExamples: [...(fc.extraExamples || []), example] }
+              : fc
+          );
+          saveCustomFlashcards(next);
+          return next;
+        });
+      } else {
+        setDefaultExtraExamples((prev) => {
+          const next = {
+            ...prev,
+            [cardId]: [...(prev[cardId] || []), example],
+          };
+          saveDefaultCardExtraExamples(next);
+          return next;
+        });
+      }
+      return;
+    }
+
     setLessons((prev) => {
       const lesson = prev[day];
       if (!lesson) return prev;
@@ -239,6 +271,16 @@ export function App() {
       };
       const next = { ...prev, [day]: updatedLesson };
       saveLessons(next);
+      return next;
+    });
+  };
+
+  const handleAddCustomFlashcards = (cards: Flashcard[]) => {
+    setCustomFlashcards((prev) => {
+      const existingLower = new Set(prev.map((c) => c.term.toLowerCase()));
+      const uniqueNew = cards.filter((c) => !existingLower.has(c.term.toLowerCase()));
+      const next = [...uniqueNew, ...prev];
+      saveCustomFlashcards(next);
       return next;
     });
   };
@@ -272,6 +314,8 @@ export function App() {
     setCompletedDays(loadCompletedDays());
     setMasteredCardIds(loadMasteredCardIds());
     setStarredCardIds(loadStarredCardIds());
+    setCustomFlashcards(loadCustomFlashcards());
+    setDefaultExtraExamples(loadDefaultCardExtraExamples());
     setQuestionWork(loadQuestionWork());
     setUniversalStories(loadUniversalStories());
     setMockSessions(loadMockSessions());
@@ -360,6 +404,8 @@ export function App() {
             <FlashcardsTab
               activeDayItem={activeDayItem}
               lessons={lessons}
+              customFlashcards={customFlashcards}
+              defaultExtraExamples={defaultExtraExamples}
               masteredCardIds={masteredCardIds}
               starredCardIds={starredCardIds}
               apiKey={apiKey}
@@ -372,6 +418,7 @@ export function App() {
               onMarkMastered={handleMarkMastered}
               onToggleStar={handleToggleStar}
               onAddExtraExample={handleAddExtraExample}
+              onAddCustomFlashcards={handleAddCustomFlashcards}
               onNavigateTab={setActiveTab}
             />
           )}

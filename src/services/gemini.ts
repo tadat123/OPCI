@@ -9,6 +9,7 @@ import {
 } from '../types';
 import { blobToBase64 } from './audioDb';
 import { loadSettings } from './storage';
+import { getDefaultFlashcardsForDay } from '../data/defaultFlashcards';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
 
@@ -244,15 +245,24 @@ export async function generateDailyLesson(
   const cleanKey = ensureOnlineAndKey(apiKey);
   try {
     const ai = createGeminiClient(cleanKey);
+    const existingDefaultTerms = getDefaultFlashcardsForDay(dayItem.day).map((c) => c.term);
     const systemInstruction = `You are an OPIc AL curriculum designer for Vietnamese learners.
 Generate study material for Day ${dayItem.day}: "${dayItem.title}".
 ${formatPersonaContext(persona)}
 
+Vocabulary Style DNA (match these exact natural, vivid 2–4 word spoken American English chunks & concise Vietnamese glosses):
+- "Bustling atmosphere" (/ˈbʌs.lɪŋ ˈæt.mə.sfɪr/) -> "Bầu không khí nhộn nhịp (âm t câm)"
+- "Spruce up my work desk" (/spruːs ʌp maɪ wɜːrk desk/) -> "Trang trí góc bàn làm việc"
+- "Recharge my batteries" (/riːˈtʃɑːrdʒ maɪ ˈbæt̬.ɚ.iz/) -> "Nạp lại năng lượng"
+- "Nightmare traffic jam" (/ˈnaɪt.mer ˈtræf.ɪk dʒæm/) -> "Trận kẹt xe ác mộng"
+- "Double-edged sword" (/ˌdʌb.əl ˈedʒd sɔːrd/) -> "Con dao hai lưỡi (có cả lợi và hại)"
+
 Rules:
 - Generate EXACTLY 20 flashcards ordered from foundational vocabulary to AL expressions:
   1) Items 1–9 MUST have type "Core Vocab": essential, high-frequency topic nouns, verbs, and adjectives so learners with a limited vocabulary have the core words needed to talk fluently about "${dayItem.title}".
-  2) Items 10–20 MUST be natural spoken American English AL expressions: ~5 "Collocation", ~4 "Phrasal Verb", and ~2 "Idiom" (NO stiff academic jargon).
-- Every flashcard MUST include accurate US IPA (e.g. /ˈfʊli ˈfɜːrnɪʃt/), concise Vietnamese meaning, and 1 natural spoken AL example sentence tailored to the candidate's real-life profile above.
+  2) Items 10–20 MUST be natural spoken American English AL expressions: ~5 "Collocation", ~4 "Phrasal Verb", and ~2 "Idiom" (NO stiff academic IELTS/essay jargon).
+- Every flashcard MUST include syllable-dotted US IPA (e.g. /ˈwiːk.end ˈɡet̬.ə.weɪ/), concise Vietnamese meaning (with brief pronunciation hints when letters are silent), and 1 natural spoken AL example sentence tailored to the candidate's real-life profile above.
+${existingDefaultTerms.length > 0 ? `- Do NOT duplicate these built-in default cards already assigned to this day: ${existingDefaultTerms.join(', ')}.` : ''}
 - Follow the exact question requirements for this day:
   ${dayItem.promptRequirement}
 - Authentic Examiner Eva style: warm, conversational, 2-4 sentences per prompt asking for rich detail ("Tell me everything about...", "Walk me through what happened from beginning to end").
@@ -326,6 +336,79 @@ Return strictly valid JSON: { "example": "string" }`,
       throw new Error('Không nhận được câu ví dụ mới từ Gemini.');
     }
     return parsed.example.trim();
+  } catch (err) {
+    throw formatGeminiError(err);
+  }
+}
+
+const SIMILAR_VOCAB_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    flashcards: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          id: { type: Type.STRING },
+          term: { type: Type.STRING },
+          type: { type: Type.STRING, enum: ['Core Vocab', 'Collocation', 'Phrasal Verb', 'Idiom'] },
+          ipa: { type: Type.STRING },
+          meaning_vi: { type: Type.STRING },
+          example: { type: Type.STRING },
+        },
+        required: ['id', 'term', 'type', 'ipa', 'meaning_vi', 'example'],
+      },
+    },
+  },
+  required: ['flashcards'],
+};
+
+export async function generateSimilarWritingVocab(
+  apiKey: string,
+  topicOrIdea: string,
+  persona: UserPersona,
+  avoidTerms: string[] = []
+): Promise<Flashcard[]> {
+  const cleanKey = ensureOnlineAndKey(apiKey);
+  try {
+    const ai = createGeminiClient(cleanKey);
+    const systemInstruction = `You are an OPIc Advanced Low (AL) speaking coach for Vietnamese learners.
+Generate 15 high-value spoken American English vocabulary items/phrases for writing an OPIc AL script on the user's requested topic or story idea.
+${formatPersonaContext(persona)}
+
+Style Reference (match the exact punchy 2-4 word chunk length, vivid imagery, syllable-dotted US IPA, and concise Vietnamese meaning style):
+- Extroverted person /ˈek.strə.vɜːr.tɪd ˈpɜːr.sən/ | Người hướng ngoại
+- Binge-watch a series /bɪndʒ wɑːtʃ ə ˈsɪr.iːz/ | Cày trọn một bộ phim dài tập
+- Virtually deserted /ˈvɜːr.tʃu.ə.li dɪˈzɜːr.t̬ɪd/ | Hầu như vắng tanh không bóng người
+- Bustling atmosphere /ˈbʌs.lɪŋ ˈæt.mə.sfɪr/ | Bầu không khí nhộn nhịp (âm t câm)
+- Spruce up my work desk /spruːs ʌp maɪ wɜːrk desk/ | Trang trí góc bàn làm việc
+- Nightmare traffic jam /ˈnaɪt.mer ˈtræf.ɪk dʒæm/ | Trận kẹt xe ác mộng
+- Double-edged sword /ˌdʌb.əl ˈedʒd sɔːrd/ | Con dao hai lưỡi (có cả lợi và hại)
+
+Rules:
+- Mix: ~5 "Core Vocab", ~5 "Collocation", ~3 "Phrasal Verb", ~2 "Idiom".
+- Spoken, vivid, natural American English ONLY (NO stiff IELTS academic essay words).
+- Every item must have syllable-dotted US IPA, concise Vietnamese meaning, and 1 natural OPIc AL spoken sentence tailored to the candidate's persona.
+${avoidTerms.length > 0 ? `- Do NOT repeat any of these existing terms: ${avoidTerms.slice(0, 80).join(', ')}.` : ''}`;
+
+    const response = await ai.models.generateContent({
+      model: resolveModel(),
+      contents: `Create 15 OPIc AL phrases similar in style for writing about: "${topicOrIdea.trim()}".`,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: SIMILAR_VOCAB_SCHEMA,
+        temperature: 0.75,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
+    });
+
+    const parsed = JSON.parse(response.text ?? '{}') as { flashcards?: Flashcard[] };
+    const ts = Date.now();
+    return (parsed.flashcards || []).map((fc, idx) => ({
+      ...fc,
+      id: `custom-fc-${ts}-${idx + 1}`,
+    }));
   } catch (err) {
     throw formatGeminiError(err);
   }

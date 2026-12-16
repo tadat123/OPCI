@@ -1,6 +1,7 @@
 import {
   AppSettings,
   DailyLesson,
+  Flashcard,
   MockTestSession,
   QuestionWork,
   StudyTrackerSettings,
@@ -23,6 +24,8 @@ const KEYS = {
   STUDY_TRACKER_SETTINGS: 'opic_al_v1_study_tracker_settings',
   FIRED_REMINDERS: 'opic_al_v1_fired_reminders',
   ONBOARDED: 'opic_al_v1_onboarded',
+  CUSTOM_FLASHCARDS: 'opic_al_v1_custom_flashcards',
+  DEFAULT_CARD_EXAMPLES: 'opic_al_v1_default_card_examples',
 } as const;
 
 export const DEFAULT_STUDY_TRACKER_SETTINGS: StudyTrackerSettings = {
@@ -216,6 +219,22 @@ export function saveHasOnboarded(done: boolean): void {
   }
 }
 
+export function loadCustomFlashcards(): Flashcard[] {
+  return readJson<Flashcard[]>(KEYS.CUSTOM_FLASHCARDS, []);
+}
+
+export function saveCustomFlashcards(cards: Flashcard[]): void {
+  writeJson(KEYS.CUSTOM_FLASHCARDS, cards);
+}
+
+export function loadDefaultCardExtraExamples(): Record<string, string[]> {
+  return readJson<Record<string, string[]>>(KEYS.DEFAULT_CARD_EXAMPLES, {});
+}
+
+export function saveDefaultCardExtraExamples(map: Record<string, string[]>): void {
+  writeJson(KEYS.DEFAULT_CARD_EXAMPLES, map);
+}
+
 export interface BackupPayload {
   version: 1;
   exportedAt: string;
@@ -229,6 +248,8 @@ export interface BackupPayload {
   mockSessions: MockTestSession[];
   dailyStudySeconds?: Record<string, number>;
   studyTrackerSettings?: StudyTrackerSettings;
+  customFlashcards?: Flashcard[];
+  defaultCardExtraExamples?: Record<string, string[]>;
 }
 
 export function exportBackupJson(): string {
@@ -245,6 +266,8 @@ export function exportBackupJson(): string {
     mockSessions: loadMockSessions(),
     dailyStudySeconds: loadDailyStudySeconds(),
     studyTrackerSettings: loadStudyTrackerSettings(),
+    customFlashcards: loadCustomFlashcards(),
+    defaultCardExtraExamples: loadDefaultCardExtraExamples(),
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -266,6 +289,8 @@ export function importBackupJson(raw: string): BackupPayload {
   if (parsed.studyTrackerSettings) {
     saveStudyTrackerSettings({ ...DEFAULT_STUDY_TRACKER_SETTINGS, ...parsed.studyTrackerSettings });
   }
+  if (Array.isArray(parsed.customFlashcards)) saveCustomFlashcards(parsed.customFlashcards);
+  if (parsed.defaultCardExtraExamples) saveDefaultCardExtraExamples(parsed.defaultCardExtraExamples);
 
   return {
     version: 1,
@@ -280,5 +305,7 @@ export function importBackupJson(raw: string): BackupPayload {
     mockSessions: loadMockSessions(),
     dailyStudySeconds: loadDailyStudySeconds(),
     studyTrackerSettings: loadStudyTrackerSettings(),
+    customFlashcards: loadCustomFlashcards(),
+    defaultCardExtraExamples: loadDefaultCardExtraExamples(),
   };
 }

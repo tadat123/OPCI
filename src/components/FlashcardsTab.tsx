@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
+  Copy,
   Loader2,
   Mic,
+  PenTool,
+  Plus,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -18,12 +23,19 @@ import {
   MainTab,
   UserPersona,
 } from '../types';
-import { generateExtraExample } from '../services/gemini';
+import {
+  buildSimilarVocabMasterPrompt,
+  DEFAULT_FLASHCARDS,
+  getDefaultFlashcardsForDay,
+} from '../data/defaultFlashcards';
+import { generateExtraExample, generateSimilarWritingVocab } from '../services/gemini';
 import { speakText } from '../services/tts';
 
 interface FlashcardsTabProps {
   activeDayItem: DayScheduleItem;
   lessons: Record<number, DailyLesson>;
+  customFlashcards: Flashcard[];
+  defaultExtraExamples: Record<string, string[]>;
   masteredCardIds: string[];
   starredCardIds: string[];
   apiKey: string;
@@ -36,15 +48,18 @@ interface FlashcardsTabProps {
   onMarkMastered: (cardId: string, mastered: boolean) => void;
   onToggleStar: (cardId: string) => void;
   onAddExtraExample: (day: number, cardId: string, example: string) => void;
+  onAddCustomFlashcards: (cards: Flashcard[]) => void;
   onNavigateTab: (tab: MainTab) => void;
 }
 
-type DeckMode = 'today' | 'unmastered';
+type DeckMode = 'default' | 'today' | 'unmastered';
 type CategoryFilter = 'ALL' | FlashcardCategory;
 
 export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
   activeDayItem,
   lessons,
+  customFlashcards,
+  defaultExtraExamples,
   masteredCardIds,
   starredCardIds,
   apiKey,
@@ -57,21 +72,52 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
   onMarkMastered,
   onToggleStar,
   onAddExtraExample,
+  onAddCustomFlashcards,
   onNavigateTab,
 }) => {
-  const [deckMode, setDeckMode] = useState<DeckMode>('today');
+  const [deckMode, setDeckMode] = useState<DeckMode>('default');
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('ALL');
   const [queueIds, setQueueIds] = useState<string[]>([]);
   const [flipped, setFlipped] = useState(false);
   const [loadingExample, setLoadingExample] = useState(false);
   const [exampleError, setExampleError] = useState<string | null>(null);
 
+  // Similar-Vocab Prompt & AI Writing Assistant state
+  const [writerOpen, setWriterOpen] = useState(false);
+  const [topicIdea, setTopicIdea] = useState('');
+  const [showPromptPreview, setShowPromptPreview] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
+  const [loadingSimilar, setLoadingSimilar] = useState(false);
+  const [similarError, setSimilarError] = useState<string | null>(null);
+  const [similarResults, setSimilarResults] = useState<Flashcard[]>([]);
+  const [copiedResults, setCopiedResults] = useState(false);
+  const [savedSimilarToDeck, setSavedSimilarToDeck] = useState(false);
+
   const todayLesson = lessons[activeDayItem.day];
+
+  const allBuiltInAndCustom: Array<Flashcard & { sourceDay: number }> = useMemo(() => {
+    const customMapped = customFlashcards.map((fc) => ({ ...fc, sourceDay: 0 }));
+    const defaultMapped = DEFAULT_FLASHCARDS.map(({ days: _days, ...fc }) => ({
+      ...fc,
+      extraExamples: [...(fc.extraExamples || []), ...(defaultExtraExamples[fc.id] || [])],
+      sourceDay: 0,
+    }));
+    return [...customMapped, ...defaultMapped];
+  }, [customFlashcards, defaultExtraExamples]);
 
   // Collect cards depending on deckMode and phase review days (Day 6 & Day 19)
   const rawDeckCards: Array<Flashcard & { sourceDay: number }> = useMemo(() => {
+    if (deckMode === 'default') {
+      return allBuiltInAndCustom;
+    }
+
     if (deckMode === 'unmastered') {
       const all: Array<Flashcard & { sourceDay: number }> = [];
+      allBuiltInAndCustom.forEach((fc) => {
+        if (!masteredCardIds.includes(fc.id)) {
+          all.push(fc);
+        }
+      });
       Object.values(lessons)
         .sort((a, b) => a.day - b.day)
         .forEach((lesson) => {
@@ -84,9 +130,21 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
       return all;
     }
 
+    // 'today' mode: AI-generated daily cards + matching built-in default cards for that day
     const base: Array<Flashcard & { sourceDay: number }> = (todayLesson?.flashcards || []).map(
       (fc) => ({ ...fc, sourceDay: activeDayItem.day })
     );
+
+    const dayDefaults = getDefaultFlashcardsForDay(activeDayItem.day);
+    dayDefaults.forEach((dfc) => {
+      if (!base.some((b) => b.term.toLowerCase() === dfc.term.toLowerCase())) {
+        base.push({
+          ...dfc,
+          extraExamples: [...(dfc.extraExamples || []), ...(defaultExtraExamples[dfc.id] || [])],
+          sourceDay: 0,
+        });
+      }
+    });
 
     // On Phase Review days (6 & 19), include unmastered cards from that Phase
     if (activeDayItem.mode === 'phase_review') {
@@ -104,7 +162,15 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
     }
 
     return base;
-  }, [deckMode, lessons, masteredCardIds, todayLesson, activeDayItem]);
+  }, [
+    deckMode,
+    allBuiltInAndCustom,
+    lessons,
+    masteredCardIds,
+    todayLesson,
+    activeDayItem,
+    defaultExtraExamples,
+  ]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<CategoryFilter, number> = {
@@ -134,7 +200,7 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
     setFlipped(false);
     setExampleError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeDayItem.day, deckMode, categoryFilter, todayLesson?.generatedAt]);
+  }, [activeDayItem.day, deckMode, categoryFilter, todayLesson?.generatedAt, customFlashcards.length]);
 
   const currentCard = useMemo(() => {
     if (queueIds.length === 0) return null;
@@ -186,16 +252,73 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
     }
   };
 
+  const handleCopyPrompt = async () => {
+    const text = buildSimilarVocabMasterPrompt(topicIdea);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedPrompt(true);
+      window.setTimeout(() => setCopiedPrompt(false), 2000);
+    } catch {
+      setShowPromptPreview(true);
+    }
+  };
+
+  const handleGenerateSimilarVocab = async () => {
+    if (!topicIdea.trim() || loadingSimilar) return;
+    setLoadingSimilar(true);
+    setSimilarError(null);
+    setSavedSimilarToDeck(false);
+    try {
+      const avoid = allBuiltInAndCustom.map((c) => c.term);
+      const cards = await generateSimilarWritingVocab(apiKey, topicIdea, persona, avoid);
+      setSimilarResults(cards);
+    } catch (err) {
+      setSimilarError(err instanceof Error ? err.message : 'Không thể tạo danh sách từ tương tự.');
+    } finally {
+      setLoadingSimilar(false);
+    }
+  };
+
+  const handleCopySimilarResults = async () => {
+    if (similarResults.length === 0) return;
+    const text = similarResults.map((c) => `${c.term} ${c.ipa} | ${c.meaning_vi}`).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedResults(true);
+      window.setTimeout(() => setCopiedResults(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleSaveSimilarToDeck = () => {
+    if (similarResults.length === 0) return;
+    onAddCustomFlashcards(similarResults);
+    setSavedSimilarToDeck(true);
+    setDeckMode('default');
+  };
+
   const isGenerating = isGeneratingDay === activeDayItem.day;
 
   return (
     <div className="space-y-4 pb-6">
-      {/* Deck Mode Switcher */}
-      <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80">
+      {/* Deck Mode Switcher (3 modes) */}
+      <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80">
+        <button
+          type="button"
+          onClick={() => setDeckMode('default')}
+          className={`py-2 px-1.5 rounded-xl text-[11px] font-bold transition-all truncate ${
+            deckMode === 'default'
+              ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+              : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          Kho mặc định ({allBuiltInAndCustom.length})
+        </button>
         <button
           type="button"
           onClick={() => setDeckMode('today')}
-          className={`py-2 rounded-xl text-xs font-bold transition-all ${
+          className={`py-2 px-1.5 rounded-xl text-[11px] font-bold transition-all truncate ${
             deckMode === 'today'
               ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
               : 'text-slate-600 dark:text-slate-400'
@@ -206,14 +329,128 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
         <button
           type="button"
           onClick={() => setDeckMode('unmastered')}
-          className={`py-2 rounded-xl text-xs font-bold transition-all ${
+          className={`py-2 px-1.5 rounded-xl text-[11px] font-bold transition-all truncate ${
             deckMode === 'unmastered'
               ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
-          Chưa thuộc (Tất cả)
+          Chưa thuộc
         </button>
+      </div>
+
+      {/* Similar Vocab & Writing Prompt Assistant */}
+      <div className="rounded-2xl border border-indigo-500/25 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+        <button
+          type="button"
+          onClick={() => setWriterOpen((o) => !o)}
+          className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+        >
+          <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-1.5">
+            <PenTool className="w-3.5 h-3.5" />
+            Tạo từ vựng tương tự & Prompt viết bài AL
+          </span>
+          {writerOpen ? (
+            <ChevronUp className="w-4 h-4 text-slate-400" />
+          ) : (
+            <ChevronDown className="w-4 h-4 text-slate-400" />
+          )}
+        </button>
+
+        {writerOpen && (
+          <div className="px-3.5 pb-3.5 pt-1 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Nhập chủ đề hoặc ý tưởng bài nói, rồi bấm <b>Copy Prompt mẫu</b> (dán sang ChatGPT/Gemini) hoặc gọi AI tạo trực tiếp 15 cụm cùng phong cách bộ từ mặc định.
+            </p>
+
+            <input
+              type="text"
+              value={topicIdea}
+              onChange={(e) => setTopicIdea(e.target.value)}
+              placeholder="VD: Kể về dự án IT gặp bug gấp, hoặc đi dạo công viên cuối tuần..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => void handleCopyPrompt()}
+                className="py-2 px-2.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs font-bold inline-flex items-center justify-center gap-1.5"
+              >
+                {copiedPrompt ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {copiedPrompt ? 'Đã copy Prompt!' : 'Copy Prompt mẫu'}
+              </button>
+
+              <button
+                type="button"
+                disabled={!topicIdea.trim() || loadingSimilar}
+                onClick={() => void handleGenerateSimilarVocab()}
+                className="py-2 px-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+              >
+                {loadingSimilar ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5" />
+                )}
+                Gợi ý 15 từ (AI)
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowPromptPreview((p) => !p)}
+              className="text-[11px] font-semibold text-slate-500 hover:text-indigo-600"
+            >
+              {showPromptPreview ? 'Ẩn nội dung Prompt mẫu' : 'Xem trước nội dung Prompt mẫu'}
+            </button>
+
+            {showPromptPreview && (
+              <pre className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] leading-relaxed whitespace-pre-wrap text-slate-700 dark:text-slate-300 max-h-48 overflow-y-auto">
+                {buildSimilarVocabMasterPrompt(topicIdea)}
+              </pre>
+            )}
+
+            {similarError && (
+              <p className="text-[11px] text-rose-500 bg-rose-500/10 p-2 rounded-xl">
+                {similarError}
+              </p>
+            )}
+
+            {similarResults.length > 0 && (
+              <div className="space-y-2 pt-1">
+                <div className="max-h-44 overflow-y-auto space-y-1.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-[11px]">
+                  {similarResults.map((c) => (
+                    <div key={c.id} className="leading-snug">
+                      <span className="font-bold text-slate-900 dark:text-slate-100">{c.term}</span>{' '}
+                      <span className="font-mono text-indigo-600 dark:text-indigo-400">{c.ipa}</span>{' '}
+                      <span className="text-slate-500">| {c.meaning_vi}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopySimilarResults()}
+                    className="py-2 px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1"
+                  >
+                    {copiedResults ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    {copiedResults ? 'Đã copy list!' : 'Copy danh sách'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savedSimilarToDeck}
+                    onClick={handleSaveSimilarToDeck}
+                    className="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-700/60 text-white text-xs font-bold inline-flex items-center justify-center gap-1"
+                  >
+                    {savedSimilarToDeck ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
+                    {savedSimilarToDeck ? 'Đã lưu vào Kho' : 'Lưu vào Kho'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Empty / Ungenerated State */}
@@ -406,7 +643,11 @@ export const FlashcardsTab: React.FC<FlashcardsTabProps> = ({
                       <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 leading-tight">
                         {currentCard.term}
                       </p>
-                      <p className="text-xs text-slate-400">Day {currentCard.sourceDay}</p>
+                      <p className="text-xs text-slate-400">
+                        {currentCard.sourceDay === 0
+                          ? 'Kho từ mặc định OPIc AL'
+                          : `Day ${currentCard.sourceDay}`}
+                      </p>
                     </div>
 
                     <p className="text-center text-xs font-medium text-slate-400">

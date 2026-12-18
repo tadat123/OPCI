@@ -41,7 +41,7 @@ export const OPIC_FORM_BLUEPRINTS: Record<QuestionCategory, OpicFormBlueprint> =
   'Self Intro': {
     category: 'Self Intro',
     title_vi: 'Giới thiệu bản thân (Q1 Warm-up)',
-    targetDuration: '01:00 – 01:20 (~120–145 từ)',
+    targetDuration: '00:30 – 00:45 (~75–90 từ · Ngắn gọn, không tính điểm)',
     steps: [
       '1. Opening: Chào Examiner Eva tự nhiên, giới thiệu nơi sống & tính cách/lối sống khớp với Background Survey.',
       '2. Main / Details: Chia sẻ 2–3 thói quen thường nhật nổi bật (ở nhà, thể thao/giải trí, bạn bè) để mở đường cho Survey.',

@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Award,
   BookMarked,
+  BookOpen,
   Calendar,
   Check,
   Clock,
@@ -40,6 +41,7 @@ const TABLET_NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'mock', label: 'Thi thử', icon: Award },
+  { id: 'samples', label: 'Bài mẫu', icon: BookOpen },
   { id: 'flashcards', label: 'Từ vựng', icon: Layers },
   { id: 'practice', label: 'Luyện lẻ', icon: Mic },
   { id: 'roadmap', label: 'Tổng ôn', icon: Calendar },
@@ -82,17 +84,23 @@ export const TopBar: React.FC<TopBarProps> = ({
             <p className="text-[11px] font-semibold text-[#6B6963] dark:text-[#9B9991] leading-none truncate">
               {activeTab === 'mock'
                 ? 'OPIc Studio · Thi 18/12'
+                : activeTab === 'samples'
+                ? 'Kho Bài Mẫu · Nghe nền'
                 : `Ngày ${activeDayItem.day}/24 · ${activeDayItem.dateDisplay}`}
             </p>
             <p className="text-xs font-semibold text-[#141413] dark:text-[#F3F2EC] truncate mt-0.5 group-hover:text-[#D94826] dark:group-hover:text-[#EF5B3A] transition-colors">
-              {activeTab === 'mock' ? 'Mock Test & Survey' : activeDayItem.title}
+              {activeTab === 'mock'
+                ? 'Mock Test & Survey'
+                : activeTab === 'samples'
+                ? '3 Đề Full & Form AL'
+                : activeDayItem.title}
             </p>
           </div>
         </button>
 
         {/* Tablet inline navigation (768px - 1023px) */}
         <nav
-          className="hidden md:flex items-center gap-1 bg-[#ECEAE2]/70 dark:bg-[#171715] p-1 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] shrink-0"
+          className="hidden md:flex items-center gap-0.5 bg-[#ECEAE2]/70 dark:bg-[#171715] p-1 rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] shrink-0"
           aria-label="Điều hướng máy tính bảng"
         >
           {TABLET_NAV_ITEMS.map(({ id, label, icon: Icon }) => {
@@ -102,7 +110,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 key={id}
                 type="button"
                 onClick={() => onSelectTab(id)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
                   active
                     ? 'bg-white dark:bg-[#232320] text-[#141413] dark:text-[#F3F2EC] shadow-2xs'
                     : 'text-[#6B6963] dark:text-[#9B9991] hover:text-[#141413] dark:hover:text-[#F3F2EC]'

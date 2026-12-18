@@ -6,11 +6,15 @@ import {
   Flashcard,
   OpicSurveyConfig,
   PracticeQuestion,
+  QuestionCategory,
+  SampleAnswerItem,
+  SampleScriptSection,
   UserPersona,
 } from '../types';
 import { blobToBase64 } from './audioDb';
 import { loadSettings } from './storage';
 import { getDefaultFlashcardsForDay } from '../data/defaultFlashcards';
+import { OpicFormBlueprint, SampleTopicOption } from '../data/opicForms';
 import { formatSurveyForGeminiPrompt } from '../data/opicSurvey';
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
@@ -656,6 +660,124 @@ Write natural Examiner Eva audio-style prompts (2-4 sentences each, conversation
       ...q,
       id: q.id || `mock-q-${idx + 1}`,
     }));
+  } catch (err) {
+    throw formatGeminiError(err);
+  }
+}
+
+const SAMPLE_ANSWER_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    prompt: { type: Type.STRING },
+    sections: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          stepLabel: { type: Type.STRING },
+          en: { type: Type.STRING },
+          vi: { type: Type.STRING },
+        },
+        required: ['stepLabel', 'en', 'vi'],
+      },
+    },
+    highlights: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+    keywordOutline: {
+      type: Type.ARRAY,
+      items: { type: Type.STRING },
+    },
+  },
+  required: ['prompt', 'sections', 'highlights', 'keywordOutline'],
+};
+
+export async function generateFormSampleAnswer(
+  apiKey: string,
+  params: {
+    topic: SampleTopicOption;
+    category: QuestionCategory;
+    blueprint: OpicFormBlueprint;
+    customPrompt?: string;
+    userIdea?: string;
+    persona: UserPersona;
+    survey?: OpicSurveyConfig;
+  }
+): Promise<SampleAnswerItem> {
+  const cleanKey = ensureOnlineAndKey(apiKey);
+  try {
+    const ai = createGeminiClient(cleanKey);
+
+    const contextBlock = params.survey
+      ? formatSurveyForGeminiPrompt(params.survey)
+      : formatPersonaContext(params.persona);
+
+    const systemInstruction = `You are a master ACTFL OPIc Advanced Low (AL) speaking coach for Vietnamese learners.
+Write ONE authentic, spoken American English OPIc sample answer following the EXACT 3-step structural formula below so it sounds completely natural in a live phone/microphone interview (NO stiff IELTS/academic essay jargon).
+
+Target Topic: ${params.topic.title_en} (${params.topic.title_vi})
+Question Form / Category: ${params.category} (${params.blueprint.title_vi})
+Target Length & Pace: ${params.blueprint.targetDuration} (aim for ~155–185 spoken English words across all 3 sections combined)
+
+Exact 3-Step Form Blueprint (sections array MUST have EXACTLY 3 items matching these stages):
+1) ${params.blueprint.steps[0]}
+2) ${params.blueprint.steps[1]}
+3) ${params.blueprint.steps[2]}
+
+Strict ACTFL AL Rules for "${params.category}":
+- If "Role Play Q11": ask 3–4 clear, polite, well-formed questions (availability, price/discount, details, refund/reschedule policy).
+- If "Role Play Q12": state the complication clearly/politely AND propose 2–3 concrete, cooperative alternatives/solutions.
+- If "Discussion Q14" or "Discussion Q15": MUST use impersonal societal perspective ("From my perspective", "people", "communities", "authorities", "A prime example of this is", "A double-edged sword"). Do NOT turn Q14/Q15 into a personal diary about "I / my family".
+- If "Past vs Present", "Childhood / First Time", "Memorable / Problem", or "Role Play Q13": maintain 100% accurate Past Tense verbs throughout the past/storytelling segments!
+- Natural AL Connectors to weave in: ${params.blueprint.recommendedConnectors.join(', ')}.
+- High-value topic vocabulary to weave in naturally where fitting: ${params.topic.suggestedVocab.join(', ')}.
+
+${contextBlock}
+${params.userIdea?.trim() ? `Candidate's Personal Story / Idea to include: "${params.userIdea.trim()}"` : ''}
+
+Output rules:
+- "prompt": ${params.customPrompt?.trim() ? `Use this exact question prompt: "${params.customPrompt.trim()}"` : 'Write a natural 2–4 sentence Examiner Eva question matching this topic and form.'}
+- "sections": Exactly 3 objects, each with concise Vietnamese stepLabel (e.g. "1. Opening — ...", "2. Main — ...", "3. Wrap-up — ..."), vivid spoken American English "en", and natural accurate Vietnamese translation "vi".
+- "highlights": 5–8 exact substrings that actually appear verbatim inside the generated English "en" texts (connectors and vivid AL collocations/phrasal verbs/idioms).
+- "keywordOutline": 4–5 ultra-short bullet strings (max 35 words total across all bullets combined) for quick-glance recall.`;
+
+    const response = await generateWithRetryAndFallback(ai, resolveModel(), (model, allowThinking) => ({
+      model,
+      contents: `Generate the complete JSON sample answer for topic "${params.topic.title_en}" in form "${params.category}".`,
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+        responseSchema: SAMPLE_ANSWER_SCHEMA,
+        temperature: 0.72,
+        ...(allowThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      },
+    }));
+
+    const parsed = JSON.parse(response.text ?? '{}') as {
+      prompt?: string;
+      sections?: SampleScriptSection[];
+      highlights?: string[];
+      keywordOutline?: string[];
+    };
+
+    const sections = (parsed.sections || []).slice(0, 3);
+    if (sections.length === 0) {
+      throw new Error('Không nhận được nội dung bài mẫu hợp lệ từ Gemini.');
+    }
+
+    return {
+      id: `custom-sample-${Date.now()}`,
+      topicId: params.topic.id,
+      topicTitle: `${params.topic.title_vi} · ${params.category}`,
+      category: params.category,
+      prompt: parsed.prompt?.trim() || params.customPrompt?.trim() || `Tell me about ${params.topic.title_en}.`,
+      sections,
+      highlights: (parsed.highlights || []).filter(Boolean),
+      keywordOutline: (parsed.keywordOutline || []).filter(Boolean),
+      createdAt: new Date().toISOString(),
+      isCustom: true,
+    };
   } catch (err) {
     throw formatGeminiError(err);
   }

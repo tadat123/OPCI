@@ -5,6 +5,7 @@ import {
   MockTestSession,
   OpicSurveyConfig,
   QuestionWork,
+  SampleAnswerItem,
   StudyTrackerSettings,
   UniversalStory,
 } from '../types';
@@ -29,6 +30,7 @@ const KEYS = {
   CUSTOM_FLASHCARDS: 'opic_al_v1_custom_flashcards',
   DEFAULT_CARD_EXAMPLES: 'opic_al_v1_default_card_examples',
   OPIC_SURVEY: 'opic_al_v1_survey_config',
+  CUSTOM_SAMPLES: 'opic_al_v1_custom_samples',
 } as const;
 
 export const DEFAULT_STUDY_TRACKER_SETTINGS: StudyTrackerSettings = {
@@ -256,6 +258,14 @@ export function saveOpicSurvey(survey: OpicSurveyConfig): void {
   writeJson(KEYS.OPIC_SURVEY, survey);
 }
 
+export function loadCustomSampleAnswers(): SampleAnswerItem[] {
+  return readJson<SampleAnswerItem[]>(KEYS.CUSTOM_SAMPLES, []);
+}
+
+export function saveCustomSampleAnswers(items: SampleAnswerItem[]): void {
+  writeJson(KEYS.CUSTOM_SAMPLES, items);
+}
+
 export interface BackupPayload {
   version: 1;
   exportedAt: string;
@@ -272,6 +282,7 @@ export interface BackupPayload {
   customFlashcards?: Flashcard[];
   defaultCardExtraExamples?: Record<string, string[]>;
   opicSurvey?: OpicSurveyConfig;
+  customSampleAnswers?: SampleAnswerItem[];
 }
 
 export function exportBackupJson(): string {
@@ -291,6 +302,7 @@ export function exportBackupJson(): string {
     customFlashcards: loadCustomFlashcards(),
     defaultCardExtraExamples: loadDefaultCardExtraExamples(),
     opicSurvey: loadOpicSurvey(),
+    customSampleAnswers: loadCustomSampleAnswers(),
   };
   return JSON.stringify(payload, null, 2);
 }
@@ -315,6 +327,7 @@ export function importBackupJson(raw: string): BackupPayload {
   if (Array.isArray(parsed.customFlashcards)) saveCustomFlashcards(parsed.customFlashcards);
   if (parsed.defaultCardExtraExamples) saveDefaultCardExtraExamples(parsed.defaultCardExtraExamples);
   if (parsed.opicSurvey) saveOpicSurvey({ ...DEFAULT_SAFE_SURVEY_CONFIG, ...parsed.opicSurvey });
+  if (Array.isArray(parsed.customSampleAnswers)) saveCustomSampleAnswers(parsed.customSampleAnswers);
 
   return {
     version: 1,
@@ -332,5 +345,6 @@ export function importBackupJson(raw: string): BackupPayload {
     customFlashcards: loadCustomFlashcards(),
     defaultCardExtraExamples: loadDefaultCardExtraExamples(),
     opicSurvey: loadOpicSurvey(),
+    customSampleAnswers: loadCustomSampleAnswers(),
   };
 }

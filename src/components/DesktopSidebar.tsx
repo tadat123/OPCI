@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Award,
   BookMarked,
+  BookOpen,
   Calendar,
   Check,
   Clock,
@@ -40,6 +41,7 @@ const NAV_ITEMS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'mock', label: 'Thi thử', desc: 'Mock Test & Survey', icon: Award },
+  { id: 'samples', label: 'Bài mẫu', desc: '3 Đề Full & Form AL', icon: BookOpen },
   { id: 'flashcards', label: 'Từ vựng', desc: 'Smart Flashcards', icon: Layers },
   { id: 'practice', label: 'Luyện lẻ', desc: 'Outline & Speaking', icon: Mic },
   { id: 'roadmap', label: 'Tổng ôn', desc: 'Lộ trình 24 ngày', icon: Calendar },

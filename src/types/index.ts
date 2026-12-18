@@ -170,7 +170,36 @@ export interface OpicSurveyConfig {
   examDateIso: string;
 }
 
-export type MainTab = 'roadmap' | 'flashcards' | 'practice' | 'mock';
+export type MainTab = 'roadmap' | 'flashcards' | 'practice' | 'samples' | 'mock';
+
+export interface SampleScriptSection {
+  stepLabel: string;
+  en: string;
+  vi: string;
+}
+
+export interface SampleAnswerItem {
+  id: string;
+  questionNumber?: number;
+  topicId: string;
+  topicTitle: string;
+  category: QuestionCategory;
+  prompt: string;
+  sections: SampleScriptSection[];
+  highlights: string[];
+  keywordOutline: string[];
+  createdAt?: string;
+  isCustom?: boolean;
+}
+
+export interface PrebuiltSampleExam {
+  id: string;
+  shortLabel: string;
+  title: string;
+  subtitle: string;
+  topicsSummary: string[];
+  items: SampleAnswerItem[];
+}
 
 export interface StudyReminderSlot {
   id: string;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BellRing, X } from 'lucide-react';
+import { BellRing, Pause, SkipForward, X } from 'lucide-react';
 import {
   AppSettings,
   DailyLesson,
@@ -9,14 +9,17 @@ import {
   MockTestSession,
   OpicSurveyConfig,
   QuestionWork,
+  SampleAnswerItem,
   UniversalStory,
 } from './types';
 import { SCHEDULE_24_DAYS } from './data/schedule';
+import { PREBUILT_SAMPLE_EXAMS } from './data/prebuiltSampleExams';
 import {
   loadActiveDay,
   loadApiKey,
   loadCompletedDays,
   loadCustomFlashcards,
+  loadCustomSampleAnswers,
   loadDefaultCardExtraExamples,
   loadHasOnboarded,
   loadLessons,
@@ -31,6 +34,7 @@ import {
   saveApiKey,
   saveCompletedDays,
   saveCustomFlashcards,
+  saveCustomSampleAnswers,
   saveDefaultCardExtraExamples,
   saveHasOnboarded,
   saveLessons,
@@ -46,6 +50,7 @@ import { generateDailyLesson } from './services/gemini';
 import { getTodayDayNumber } from './utils/format';
 import { useStudyTimer } from './hooks/useStudyTimer';
 import { usePwaInstall } from './hooks/usePwaInstall';
+import { useSamplePlaylistPlayer } from './hooks/useSamplePlaylistPlayer';
 import { TopBar } from './components/TopBar';
 import { DesktopSidebar } from './components/DesktopSidebar';
 import { BottomNav } from './components/BottomNav';
@@ -57,6 +62,7 @@ import { UniversalStoriesDrawer } from './components/UniversalStoriesDrawer';
 import { RoadmapTab } from './components/RoadmapTab';
 import { FlashcardsTab } from './components/FlashcardsTab';
 import { PracticeStudioTab } from './components/PracticeStudioTab';
+import { SampleAnswersTab } from './components/SampleAnswersTab';
 import { MockTestTab } from './components/MockTestTab';
 
 export function App() {
@@ -84,6 +90,9 @@ export function App() {
   );
   const [mockSessions, setMockSessions] = useState<MockTestSession[]>(() => loadMockSessions());
   const [opicSurvey, setOpicSurvey] = useState<OpicSurveyConfig>(() => loadOpicSurvey());
+  const [customSamples, setCustomSamples] = useState<SampleAnswerItem[]>(() =>
+    loadCustomSampleAnswers()
+  );
 
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true
@@ -104,10 +113,24 @@ export function App() {
     [activeDay]
   );
 
+  const samplePlayer = useSamplePlaylistPlayer(
+    PREBUILT_SAMPLE_EXAMS[0].items,
+    PREBUILT_SAMPLE_EXAMS[0].shortLabel,
+    settings.ttsRate,
+    settings.ttsVoiceURI
+  );
+
+  // Auto-stop background podcast if entering an active Mock Test exam room
+  useEffect(() => {
+    if (activeMockSessionId !== null && samplePlayer.isPlaying) {
+      samplePlayer.stop();
+    }
+  }, [activeMockSessionId, samplePlayer.isPlaying, samplePlayer.stop]);
+
   // Only count study time when user is actually inside an active lesson/study surface
   const isInStudyView = useMemo(() => {
-    if (storiesOpen) return true;
-    if (activeTab === 'flashcards') {
+    if (storiesOpen || samplePlayer.isPlaying) return true;
+    if (activeTab === 'flashcards' || activeTab === 'samples') {
       return true;
     }
     if (activeTab === 'practice') {
@@ -124,6 +147,7 @@ export function App() {
     return false;
   }, [
     storiesOpen,
+    samplePlayer.isPlaying,
     activeTab,
     lessons,
     activeDay,
@@ -327,7 +351,24 @@ export function App() {
     setUniversalStories(loadUniversalStories());
     setMockSessions(loadMockSessions());
     setOpicSurvey(loadOpicSurvey());
+    setCustomSamples(loadCustomSampleAnswers());
     studyTimer.reloadStudyFromStorage();
+  };
+
+  const handleAddCustomSample = (item: SampleAnswerItem) => {
+    setCustomSamples((prev) => {
+      const next = [item, ...prev];
+      saveCustomSampleAnswers(next);
+      return next;
+    });
+  };
+
+  const handleDeleteCustomSample = (id: string) => {
+    setCustomSamples((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      saveCustomSampleAnswers(next);
+      return next;
+    });
   };
 
   const handleStartMockForDay = (dayItem: DayScheduleItem) => {
@@ -408,6 +449,57 @@ export function App() {
           </div>
         )}
 
+        {samplePlayer.isPlaying && activeTab !== 'samples' && samplePlayer.currentItem && (
+          <div className="w-full max-w-6xl mx-auto px-4 md:px-6 lg:px-8 mt-3">
+            <div className="rounded-xl border border-[#E6E3DB] dark:border-[#2A2A27] bg-white dark:bg-[#171715] px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setActiveTab('samples')}
+                className="flex items-center gap-2.5 min-w-0 text-left flex-1"
+              >
+                <div className="h-4 flex items-center gap-0.5 shrink-0">
+                  {[0.1, 0.28, 0.18].map((delay, i) => (
+                    <span
+                      key={i}
+                      className="w-0.5 h-3.5 rounded-full bg-[#D94826] eva-bar"
+                      style={{ animationDelay: `${delay}s` }}
+                    />
+                  ))}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#D94826] dark:text-[#EF5B3A]">
+                    Nghe nền · {samplePlayer.playlistTitle}
+                  </p>
+                  <p className="text-xs font-bold text-[#141413] dark:text-[#F3F2EC] truncate">
+                    {samplePlayer.currentItem.questionNumber
+                      ? `Q${samplePlayer.currentItem.questionNumber}`
+                      : 'Mẫu'}{' '}
+                    · {samplePlayer.currentItem.topicTitle}
+                  </p>
+                </div>
+              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={samplePlayer.next}
+                  className="w-8 h-8 rounded-lg border border-[#E6E3DB] dark:border-[#2A2A27] flex items-center justify-center text-[#141413] dark:text-[#F3F2EC]"
+                  aria-label="Bài mẫu tiếp theo"
+                >
+                  <SkipForward className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={samplePlayer.stop}
+                  className="w-8 h-8 rounded-lg bg-[#D94826] text-white flex items-center justify-center"
+                  aria-label="Dừng nghe nền"
+                >
+                  <Pause className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 md:px-6 lg:px-8 pt-4 md:pt-6 lg:pt-8 pb-24 md:pb-10">
           {activeTab === 'roadmap' && (
             <RoadmapTab
@@ -472,6 +564,19 @@ export function App() {
               generationError={generationError}
               onGenerateDay={handleGenerateDay}
               onUpdateQuestionWork={handleUpdateQuestionWork}
+            />
+          )}
+
+          {activeTab === 'samples' && (
+            <SampleAnswersTab
+              apiKey={apiKey}
+              persona={settings.persona}
+              survey={opicSurvey}
+              ttsVoiceURI={settings.ttsVoiceURI}
+              customSamples={customSamples}
+              onAddCustomSample={handleAddCustomSample}
+              onDeleteCustomSample={handleDeleteCustomSample}
+              player={samplePlayer}
             />
           )}
 

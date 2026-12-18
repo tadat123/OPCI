@@ -23,16 +23,13 @@ export function useSamplePlaylistPlayer(
 ) {
   const [playlist, setPlaylist] = useState<SampleAnswerItem[]>(initialItems);
   const [playlistTitle, setPlaylistTitle] = useState<string>(initialTitle);
-  const [currentIndex, setCurrentIndex] = useState<number>(() => {
-    const firstNonQ1 = initialItems.findIndex((item) => item.questionNumber !== 1);
-    return firstNonQ1 >= 0 ? firstNonQ1 : 0;
-  });
+  const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isLoadingTrack, setIsLoadingTrack] = useState<boolean>(false);
   const [phase, setPhase] = useState<PlaylistPhase>('idle');
   const [loopMode, setLoopMode] = useState<PlaylistLoopMode>('all');
   const [includePrompt, setIncludePrompt] = useState<boolean>(true);
-  const [skipQ1, setSkipQ1] = useState<boolean>(true);
+  const [skipQ1, setSkipQ1] = useState<boolean>(false);
   const [playbackRate, setPlaybackRate] = useState<number>(defaultRate || 0.95);
   const [currentTimeSec, setCurrentTimeSec] = useState<number>(0);
   const [durationSec, setDurationSec] = useState<number>(0);

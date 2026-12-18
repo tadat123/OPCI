@@ -150,8 +150,7 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
   });
   const [selectedItemId, setSelectedItemId] = useState<string>(() => {
     if (player.currentItem?.id) return player.currentItem.id;
-    const firstNonQ1 = PREBUILT_SAMPLE_EXAMS[0].items.find((i) => i.questionNumber !== 1);
-    return firstNonQ1?.id || PREBUILT_SAMPLE_EXAMS[0].items[0].id;
+    return PREBUILT_SAMPLE_EXAMS[0].items[0].id;
   });
   const [showVi, setShowVi] = useState<boolean>(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);

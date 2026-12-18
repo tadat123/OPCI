@@ -10,7 +10,7 @@ export const PREBUILT_SAMPLE_EXAMS: PrebuiltSampleExam[] = [
     id: 'sample-exam-1',
     shortLabel: 'Đề mẫu 1',
     title: 'Đề 1: Nhà ở · Phim · Thời tiết · RP Rạp · Ngân hàng',
-    subtitle: '15 câu chuẩn ACTFL AL · Q1 dùng chung (mặc định bỏ qua khi phát nền)',
+    subtitle: '15 câu chuẩn ACTFL AL · Q1 Introduce (Đạt / Lukas) dùng chung cả 3 đề',
     topicsSummary: [
       'Nhà ở',
       'Phim ảnh',

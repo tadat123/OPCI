@@ -55,6 +55,7 @@ export interface SamplePlayerController {
   isPrefetching: boolean;
   audioError: string | null;
   playListFrom: (items: SampleAnswerItem[], startIndex: number, title: string) => void;
+  selectTrack: (items: SampleAnswerItem[], index: number, title: string) => void;
   togglePlayPause: () => void;
   stop: () => void;
   next: () => void;
@@ -138,8 +139,17 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
   player,
 }) => {
   const [subMode, setSubMode] = useState<SubMode>('exams');
-  const [selectedDeckId, setSelectedDeckId] = useState<string>(PREBUILT_SAMPLE_EXAMS[0].id);
+  const [selectedDeckId, setSelectedDeckId] = useState<string>(() => {
+    const curId = player.currentItem?.id;
+    if (curId) {
+      const foundExam = PREBUILT_SAMPLE_EXAMS.find((ex) => ex.items.some((i) => i.id === curId));
+      if (foundExam) return foundExam.id;
+      if (customSamples.some((i) => i.id === curId)) return 'custom';
+    }
+    return PREBUILT_SAMPLE_EXAMS[0].id;
+  });
   const [selectedItemId, setSelectedItemId] = useState<string>(() => {
+    if (player.currentItem?.id) return player.currentItem.id;
     const firstNonQ1 = PREBUILT_SAMPLE_EXAMS[0].items.find((i) => i.questionNumber !== 1);
     return firstNonQ1?.id || PREBUILT_SAMPLE_EXAMS[0].items[0].id;
   });
@@ -186,6 +196,14 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
     [eligibleDeckItems, player.cachedIds]
   );
 
+  // Keep reader synchronized whenever playlist player advances or navigates (Next/Prev/Auto-next)
+  useEffect(() => {
+    const curId = player.currentItem?.id;
+    if (curId && selectedDeck.items.some((i) => i.id === curId)) {
+      setSelectedItemId(curId);
+    }
+  }, [player.currentItem?.id, selectedDeck.items]);
+
   // Display item: follow playing item if playing from the active deck, else selectedItemId
   const activeItem = useMemo(() => {
     if (
@@ -207,14 +225,22 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
 
   const handleSelectDeck = (deckId: string) => {
     setSelectedDeckId(deckId);
-    const items =
+    const deckObj =
       deckId === 'custom'
-        ? customSamples
-        : PREBUILT_SAMPLE_EXAMS.find((e) => e.id === deckId)?.items || [];
-    const target =
-      (player.skipQ1 ? items.find((i) => i.questionNumber !== 1) : items[0]) || items[0];
+        ? { items: customSamples, shortLabel: `Bài tự tạo (${customSamples.length})` }
+        : PREBUILT_SAMPLE_EXAMS.find((e) => e.id === deckId) || { items: [], shortLabel: '' };
+    const items = deckObj.items;
+    const targetIdx =
+      player.skipQ1 && items.length > 1
+        ? items.findIndex((i) => i.questionNumber !== 1)
+        : 0;
+    const safeIdx = targetIdx >= 0 ? targetIdx : 0;
+    const target = items[safeIdx];
     if (target) {
       setSelectedItemId(target.id);
+      if (!player.isPlaying) {
+        player.selectTrack(items, safeIdx, deckObj.shortLabel);
+      }
     }
   };
 
@@ -360,7 +386,9 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
               type="button"
               onClick={() => {
                 if (isThisPlaying) {
-                  player.stop();
+                  player.togglePlayPause();
+                } else if (player.currentItem?.id === item.id && player.currentTimeSec > 0) {
+                  player.togglePlayPause();
                 } else {
                   handlePlayItemInDeck(
                     deckItems,
@@ -376,7 +404,13 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
               }`}
             >
               {isThisPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              <span>{isThisPlaying ? 'Dừng' : 'Phát từ đây'}</span>
+              <span>
+                {isThisPlaying
+                  ? 'Tạm dừng'
+                  : player.currentItem?.id === item.id && player.currentTimeSec > 0
+                  ? 'Tiếp tục'
+                  : 'Phát từ đây'}
+              </span>
             </button>
 
             {item.isCustom && (
@@ -539,7 +573,7 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (player.isPlaying) {
+                if (player.isPlaying || (activeItem && player.currentItem?.id === activeItem.id)) {
                   player.togglePlayPause();
                 } else if (selectedDeck.items.length > 0) {
                   const idx = selectedDeck.items.findIndex((i) => i.id === activeItem?.id);
@@ -845,6 +879,8 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
                               idx,
                               selectedDeck.shortLabel
                             );
+                          } else {
+                            player.selectTrack(selectedDeck.items, idx, selectedDeck.shortLabel);
                           }
                         }}
                         className={`shrink-0 px-2.5 py-1.5 rounded-lg border text-[11px] font-mono font-bold transition-colors ${
@@ -881,6 +917,8 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
                             idx,
                             selectedDeck.shortLabel
                           );
+                        } else {
+                          player.selectTrack(selectedDeck.items, idx, selectedDeck.shortLabel);
                         }
                       }}
                       className={`w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 transition-colors ${

@@ -43,6 +43,7 @@ export function useSamplePlaylistPlayer(
   const runIdRef = useRef<number>(0);
   const prefetchRunIdRef = useRef<number>(0);
   const activeBlobUrlRef = useRef<string | null>(null);
+  const loadedItemIdRef = useRef<string | null>(null);
   const isSilentHoldRef = useRef<boolean>(false);
   const fallbackTtsRef = useRef<boolean>(false);
 
@@ -245,6 +246,7 @@ export function useSamplePlaylistPlayer(
       if (audio && syncUrl) {
         isSilentHoldRef.current = false;
         activeBlobUrlRef.current = syncUrl;
+        loadedItemIdRef.current = item.id;
         setIsLoadingTrack(false);
         audio.loop = false;
         if (audio.src !== syncUrl) {
@@ -265,6 +267,7 @@ export function useSamplePlaylistPlayer(
       }
 
       // Track not cached in memory yet: synchronously unlock <audio> on user gesture using SILENT_WAV_DATA_URL!
+      loadedItemIdRef.current = null;
       if (audio && SILENT_WAV_DATA_URL) {
         isSilentHoldRef.current = true;
         audio.loop = true;
@@ -281,6 +284,7 @@ export function useSamplePlaylistPlayer(
           setCachedIds((prev) => new Set(prev).add(item.id));
           setIsLoadingTrack(false);
           activeBlobUrlRef.current = blobUrl;
+          loadedItemIdRef.current = item.id;
 
           const targetAudio = getPersistentPodcastAudio();
           if (!targetAudio) return;
@@ -363,8 +367,8 @@ export function useSamplePlaylistPlayer(
     if (
       audio &&
       currentItem &&
-      activeBlobUrlRef.current &&
-      audio.src === activeBlobUrlRef.current &&
+      loadedItemIdRef.current === currentItem.id &&
+      Boolean(audio.src) &&
       !audio.ended &&
       !isSilentHoldRef.current &&
       !fallbackTtsRef.current
@@ -388,6 +392,32 @@ export function useSamplePlaylistPlayer(
     startTrackAt(latest.playlist, startIdx);
   }, [getEligibleIndices, pause, startTrackAt, updateMediaSessionMeta]);
 
+  const selectTrack = useCallback(
+    (items: SampleAnswerItem[], index: number, title: string) => {
+      if (items.length === 0) return;
+      const boundedIdx = Math.max(0, Math.min(items.length - 1, index));
+      runIdRef.current += 1;
+      fallbackTtsRef.current = false;
+      isSilentHoldRef.current = false;
+      activeBlobUrlRef.current = null;
+      loadedItemIdRef.current = null;
+      stopSpeaking();
+      const audio = getPersistentPodcastAudio();
+      if (audio && !audio.paused) {
+        audio.pause();
+      }
+      setPlaylist(items);
+      setPlaylistTitle(title);
+      setCurrentIndex(boundedIdx);
+      setIsPlaying(false);
+      setIsLoadingTrack(false);
+      setPhase('idle');
+      setCurrentTimeSec(0);
+      setDurationSec(0);
+    },
+    []
+  );
+
   const next = useCallback(() => {
     const latest = stateRef.current;
     if (latest.playlist.length === 0) return;
@@ -398,6 +428,7 @@ export function useSamplePlaylistPlayer(
       startTrackAt(latest.playlist, targetIdx);
     } else {
       activeBlobUrlRef.current = null;
+      loadedItemIdRef.current = null;
       setCurrentIndex(targetIdx);
       setCurrentTimeSec(0);
       setDurationSec(0);
@@ -412,6 +443,7 @@ export function useSamplePlaylistPlayer(
       startTrackAt(latest.playlist, targetIdx);
     } else {
       activeBlobUrlRef.current = null;
+      loadedItemIdRef.current = null;
       setCurrentIndex(targetIdx);
       setCurrentTimeSec(0);
       setDurationSec(0);
@@ -441,6 +473,7 @@ export function useSamplePlaylistPlayer(
       setIncludePrompt(val);
       stateRef.current.includePrompt = val;
       activeBlobUrlRef.current = null;
+      loadedItemIdRef.current = null;
       void hydrateDeckCacheStatus(stateRef.current.playlist, val);
       if (stateRef.current.isPlaying) {
         startTrackAt(stateRef.current.playlist, stateRef.current.currentIndex);
@@ -462,6 +495,7 @@ export function useSamplePlaylistPlayer(
         const firstNonQ1 = latest.playlist.findIndex((item) => item.questionNumber !== 1);
         if (firstNonQ1 >= 0) {
           activeBlobUrlRef.current = null;
+          loadedItemIdRef.current = null;
           if (latest.isPlaying) {
             startTrackAt(latest.playlist, firstNonQ1);
           } else {
@@ -634,6 +668,7 @@ export function useSamplePlaylistPlayer(
     setPlaylistTitle,
     setCurrentIndex,
     playListFrom,
+    selectTrack,
     togglePlayPause,
     stop: pause,
     next,

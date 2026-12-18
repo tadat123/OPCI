@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Check,
   Copy,
+  Download,
   Eye,
   EyeOff,
   Headphones,
@@ -33,6 +34,7 @@ import {
 import { PREBUILT_SAMPLE_EXAMS } from '../data/prebuiltSampleExams';
 import { generateFormSampleAnswer } from '../services/gemini';
 import { speakText } from '../services/tts';
+import { formatTimeMMSS } from '../utils/format';
 import { PlaylistLoopMode, PlaylistPhase } from '../hooks/useSamplePlaylistPlayer';
 
 export interface SamplePlayerController {
@@ -41,16 +43,25 @@ export interface SamplePlayerController {
   currentIndex: number;
   currentItem: SampleAnswerItem | null;
   isPlaying: boolean;
+  isLoadingTrack: boolean;
   phase: PlaylistPhase;
   loopMode: PlaylistLoopMode;
   includePrompt: boolean;
   skipQ1: boolean;
   playbackRate: number;
+  currentTimeSec: number;
+  durationSec: number;
+  cachedIds: Set<string>;
+  isPrefetching: boolean;
+  audioError: string | null;
   playListFrom: (items: SampleAnswerItem[], startIndex: number, title: string) => void;
   togglePlayPause: () => void;
   stop: () => void;
   next: () => void;
   prev: () => void;
+  seekTo: (seconds: number) => void;
+  prefetchDeck: (items: SampleAnswerItem[], startAfterIndex?: number) => Promise<void>;
+  hydrateDeckCacheStatus: (items: SampleAnswerItem[], withPrompt: boolean) => Promise<void>;
   setLoopMode: (mode: PlaylistLoopMode) => void;
   setIncludePrompt: (val: boolean) => void;
   setSkipQ1: (val: boolean) => void;
@@ -160,6 +171,20 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
     }
     return PREBUILT_SAMPLE_EXAMS.find((e) => e.id === selectedDeckId) || PREBUILT_SAMPLE_EXAMS[0];
   }, [selectedDeckId, customSamples]);
+
+  useEffect(() => {
+    void player.hydrateDeckCacheStatus(selectedDeck.items, player.includePrompt);
+  }, [selectedDeck.items, player.includePrompt, player.hydrateDeckCacheStatus]);
+
+  const eligibleDeckItems = useMemo(() => {
+    if (!player.skipQ1 || selectedDeck.items.length <= 1) return selectedDeck.items;
+    return selectedDeck.items.filter((i) => i.questionNumber !== 1);
+  }, [selectedDeck.items, player.skipQ1]);
+
+  const cachedInDeckCount = useMemo(
+    () => eligibleDeckItems.filter((i) => player.cachedIds.has(i.id)).length,
+    [eligibleDeckItems, player.cachedIds]
+  );
 
   // Display item: follow playing item if playing from the active deck, else selectedItemId
   const activeItem = useMemo(() => {
@@ -532,7 +557,9 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
               }`}
               aria-label={player.isPlaying ? 'Tạm dừng phát nền' : 'Phát Podcast liên tục'}
             >
-              {player.isPlaying ? (
+              {player.isLoadingTrack ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : player.isPlaying ? (
                 <Pause className="w-5 h-5" />
               ) : (
                 <Play className="w-5 h-5 ml-0.5" />
@@ -542,13 +569,13 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#D94826] dark:text-[#EF5B3A]">
-                  {player.isPlaying
-                    ? player.phase === 'prompt'
-                      ? 'Đang phát · Câu hỏi Eva'
-                      : 'Đang phát · Bài mẫu AL'
+                  {player.isLoadingTrack
+                    ? 'Đang nạp audio MP3 nền...'
+                    : player.isPlaying
+                    ? 'Đang phát nền (MP3 Streaming)'
                     : 'Podcast Nghe Ngấm Nền'}
                 </span>
-                {player.isPlaying && (
+                {player.isPlaying && !player.isLoadingTrack && (
                   <div className="h-3 flex items-center gap-0.5">
                     {[0.1, 0.28, 0.18, 0.35].map((delay, i) => (
                       <span
@@ -610,7 +637,34 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
           </div>
         </div>
 
-        {/* Loop / Skip Q1 / Prompt Toggles */}
+        {/* Live Audio Seek Bar */}
+        {player.durationSec > 0 && (
+          <div className="flex items-center gap-2.5">
+            <span className="text-[10px] font-mono text-[#6B6963] dark:text-[#9B9991] w-9 shrink-0">
+              {formatTimeMMSS(Math.floor(player.currentTimeSec))}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={Math.max(1, Math.floor(player.durationSec))}
+              value={Math.min(Math.floor(player.durationSec), Math.floor(player.currentTimeSec))}
+              onChange={(e) => player.seekTo(Number(e.target.value))}
+              className="flex-1 h-1.5 accent-[#D94826] cursor-pointer"
+              aria-label="Tua đoạn audio"
+            />
+            <span className="text-[10px] font-mono text-[#6B6963] dark:text-[#9B9991] w-9 text-right shrink-0">
+              {formatTimeMMSS(Math.floor(player.durationSec))}
+            </span>
+          </div>
+        )}
+
+        {player.audioError && (
+          <p className="text-[11px] text-[#D94826] bg-[#D94826]/10 px-2.5 py-1.5 rounded-lg">
+            {player.audioError}
+          </p>
+        )}
+
+        {/* Loop / Skip Q1 / Prompt / Pre-download Toggles */}
         <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#E6E3DB] dark:border-[#2A2A27]">
           <button
             type="button"
@@ -663,9 +717,32 @@ export const SampleAnswersTab: React.FC<SampleAnswersTabProps> = ({
             {player.includePrompt ? 'Đọc câu hỏi Eva: Bật' : 'Chỉ phát bài trả lời'}
           </button>
 
-          <span className="text-[10px] text-[#6B6963] dark:text-[#9B9991] ml-auto">
-            Chạm Phát rồi chuyển tab hoặc khóa máy — hỗ trợ nút điều khiển màn hình khóa.
-          </span>
+          {eligibleDeckItems.length > 0 && (
+            <button
+              type="button"
+              disabled={player.isPrefetching}
+              onClick={() => void player.prefetchDeck(selectedDeck.items, -1)}
+              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1.5 transition-colors ml-auto ${
+                cachedInDeckCount >= eligibleDeckItems.length
+                  ? 'border-[#15803D]/40 bg-[#15803D]/10 text-[#15803D] dark:text-emerald-400'
+                  : 'border-[#E6E3DB] dark:border-[#2A2A27] bg-[#F7F6F2] dark:bg-[#232320] text-[#141413] dark:text-[#F3F2EC] hover:border-[#141413]'
+              }`}
+              title="Tải sẵn MP3 của cả đề vào máy để khóa màn hình vẫn phát liền mạch"
+            >
+              {player.isPrefetching ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : cachedInDeckCount >= eligibleDeckItems.length ? (
+                <Check className="w-3 h-3" />
+              ) : (
+                <Download className="w-3 h-3" />
+              )}
+              <span>
+                {cachedInDeckCount >= eligibleDeckItems.length
+                  ? `Đã sẵn sàng khóa máy (${cachedInDeckCount}/${eligibleDeckItems.length})`
+                  : `Tải sẵn nghe nền (${cachedInDeckCount}/${eligibleDeckItems.length})`}
+              </span>
+            </button>
+          )}
         </div>
       </section>
 

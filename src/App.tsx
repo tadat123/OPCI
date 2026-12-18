@@ -117,7 +117,8 @@ export function App() {
     PREBUILT_SAMPLE_EXAMS[0].items,
     PREBUILT_SAMPLE_EXAMS[0].shortLabel,
     settings.ttsRate,
-    settings.ttsVoiceURI
+    settings.ttsVoiceURI,
+    apiKey
   );
 
   // Auto-stop background podcast if entering an active Mock Test exam room
